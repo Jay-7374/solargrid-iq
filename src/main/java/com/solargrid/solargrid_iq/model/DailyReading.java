@@ -2,6 +2,7 @@ package com.solargrid.solargrid_iq.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 public class DailyReading {
@@ -14,6 +15,7 @@ public class DailyReading {
     private SolarSite solarSite;
 
     private LocalDate readingDate;
+    private LocalDateTime readingTimestamp;
     private double energyKwh; // Actual AC energy generated (kWh)
     private double irradiance; // Solar irradiation (kWh/m²)
     private double performanceRatio; // Calculated Performance Ratio (%)
@@ -43,6 +45,14 @@ public class DailyReading {
 
     public void setReadingDate(LocalDate readingDate) {
         this.readingDate = readingDate;
+    }
+
+    public LocalDateTime getReadingTimestamp() {
+        return readingTimestamp;
+    }
+
+    public void setReadingTimestamp(LocalDateTime readingTimestamp) {
+        this.readingTimestamp = readingTimestamp;
     }
 
     public double getEnergyKwh() {

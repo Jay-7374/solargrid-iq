@@ -2,6 +2,7 @@ package com.solargrid.solargrid_iq.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 public class AlertLog {
@@ -16,6 +17,7 @@ public class AlertLog {
     private LocalDate readingDate;
     private String message;
     private boolean resolved = false;
+    private LocalDateTime resolvedAt;
 
     public AlertLog() {
     }
@@ -64,5 +66,13 @@ public class AlertLog {
 
     public void setResolved(boolean resolved) {
         this.resolved = resolved;
+    }
+
+    public LocalDateTime getResolvedAt() {
+        return resolvedAt;
+    }
+
+    public void setResolvedAt(LocalDateTime resolvedAt) {
+        this.resolvedAt = resolvedAt;
     }
 }
