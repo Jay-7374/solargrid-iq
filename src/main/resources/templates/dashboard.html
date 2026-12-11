@@ -15,89 +15,30 @@
             <span>SolarGrid <strong>IQ</strong></span>
         </a>
 
-        <div class="site-controls">
-            <label class="site-switcher">
-                <span class="visually-hidden">Select solar site</span>
-                <select aria-label="Select solar site">
-                    <option th:each="s : ${sites}" th:value="${s.id}" th:data-capacity-kw="${s.capacityKw}"
-                            th:data-site-name="${s.siteName}"
-                            th:selected="${selectedSite != null and s.id == selectedSite.id}"
-                            th:text="${s.siteName + ' (' + s.capacityKw + ' kWp)'}"></option>
-                </select>
-            </label>
-            <button class="fleet-overview-button" type="button" data-modal-open="fleetOverviewModal"
-                    data-fleet-load>Fleet Overview</button>
-        </div>
+        <label class="site-switcher">
+            <span class="visually-hidden">Select solar site</span>
+            <select aria-label="Select solar site">
+                <option th:each="s : ${sites}" th:value="${s.id}" th:text="${s.siteName}"></option>
+            </select>
+        </label>
 
         <nav class="main-nav" aria-label="Main navigation">
-            <a class="nav-link active" href="#dashboard-view" data-view="dashboard" aria-current="page">Dashboard</a>
-            <a class="nav-link" href="#analysis-section" data-view="analysis">Analysis</a>
-            <a class="nav-link" href="#alerts-section" data-view="alerts">Alerts</a>
+            <a class="nav-link active" href="#top" aria-current="page">Dashboard</a>
+            <a class="nav-link" href="#analysis-section">Analysis</a>
+            <a class="nav-link" href="#alerts-section">Alerts</a>
         </nav>
 
         <button class="add-site-button" type="button" data-modal-open="addSiteModal">+ Add Solar Site</button>
-        <button class="iot-simulator-toggle" id="iotSimulatorToggle" type="button"
-                aria-expanded="false" aria-controls="iotSimulatorPanel">⚡ IoT Simulator</button>
     </div>
 </header>
 
-<section class="iot-simulator-panel" id="iotSimulatorPanel" aria-label="ESP32 live simulator and telemetry" hidden>
-    <div class="iot-simulator-panel-inner">
-        <div class="iot-simulator-controls" role="group" aria-labelledby="simulatorPanelTitle">
-            <h2 class="iot-simulator-panel-title" id="simulatorPanelTitle">ESP32 LIVE SIMULATOR</h2>
-            <div class="simulator-buttons">
-                <button class="simulator-button" type="button" data-simulator-preset="clear">
-                    Clear Sky (Clean)
-                </button>
-                <button class="simulator-button" type="button" data-simulator-preset="cloudy">
-                    Cloudy Day (Clean)
-                </button>
-                <button class="simulator-button simulator-button-warning" type="button" data-simulator-preset="dust">
-                    Dust Soiling (&lt;75% PR)
-                </button>
-            </div>
-            <span class="simulator-status" id="simulatorStatus" role="status" aria-live="polite"></span>
-        </div>
-
-        <section class="telemetry-terminal-card" aria-labelledby="telemetryStreamTitle">
-            <div class="telemetry-stream-heading">
-                <div>
-                    <h2 id="telemetryStreamTitle">Live ESP32 JSON Stream</h2>
-                    <p>POST /api/telemetry</p>
-                </div>
-                <button class="telemetry-copy-button" id="copyTelemetryJson" type="button" disabled>
-                    Copy JSON
-                </button>
-            </div>
-            <div class="telemetry-stream-entries" id="telemetryStreamEntries" role="log"
-                 aria-live="polite" aria-relevant="additions">
-                <p class="telemetry-stream-empty" th:if="${latestReading == null}">
-                    No readings recorded for this site yet.
-                </p>
-            </div>
-            <p class="telemetry-copy-status" id="telemetryCopyStatus" role="status" aria-live="polite"></p>
-        </section>
-
-        <div id="initialTelemetryData" hidden th:if="${latestReading != null}"
-             th:data-timestamp="${latestReading.readingTimestamp != null ? latestReading.readingTimestamp : latestReading.readingDate}"
-             th:data-site-id="${selectedSite.id}"
-             th:data-esp32-node="${'UNKNOWN-DB-NODE'}"
-             th:data-energy-kwh="${latestReading.energyKwh}"
-             th:data-irradiance="${latestReading.irradiance}"
-             th:data-calculated-pr="${latestReading.performanceRatio}"
-             th:data-status="${latestReading.performanceRatio < 75.0 ? 'LOW PR' : 'OPTIMAL'}"></div>
-    </div>
-</section>
-
 <main class="dashboard" id="dashboard">
-    <div class="dashboard-view" id="dashboard-view">
     <section class="kpi-grid" aria-label="Performance overview">
         <article class="card kpi-card">
             <div class="kpi-copy">
                 <h2>Latest Performance Ratio</h2>
                 <div class="kpi-value-row">
-                    <p class="kpi-value" id="latestPrValue"
-                       th:text="${#numbers.formatDecimal(latestPr, 1, 1) + '%'}">0.0%</p>
+                    <p class="kpi-value" th:text="${#numbers.formatDecimal(latestPr, 1, 1) + '%'}">0.0%</p>
                     <span class="target-note below-target" th:if="${latestPr < 75.0}">Below 75% Target</span>
                     <span class="target-note above-target" th:if="${latestPr >= 75.0}">Above 75% Target</span>
                 </div>
@@ -135,29 +76,10 @@
                     <summary>Review and resolve</summary>
                     <div class="alert-list">
                         <div class="alert-item" th:each="a : ${alerts}">
-                            <div class="alert-item-copy">
-                                <span class="status-pill status-low">LOW PR</span>
-                                <span class="alert-description" th:text="${a.readingDate + ' — ' + a.message}"></span>
-                            </div>
-                            <button class="resolve-button" type="button" th:attr="data-alert-resolve=${a.id}">
-                                Mark Cleaned / Resolve
-                            </button>
-                        </div>
-                    </div>
-                </details>
-                <details class="alert-history" th:if="${!resolvedAlerts.isEmpty()}">
-                    <summary>Resolved alert history</summary>
-                    <div class="alert-history-list">
-                        <div class="alert-history-item" th:each="a : ${resolvedAlerts}">
                             <span class="alert-description" th:text="${a.readingDate + ' — ' + a.message}"></span>
-                            <div class="alert-history-meta">
-                                <span class="status-pill status-resolved">Resolved / Cleaned</span>
-                                <time class="alert-history-time" th:if="${a.resolvedAt != null}"
-                                      th:datetime="${a.resolvedAt}" th:text="${a.resolvedAt}"></time>
-                                <span class="alert-history-time" th:if="${a.resolvedAt == null}">
-                                    Resolution time unavailable
-                                </span>
-                            </div>
+                            <form th:action="@{'/alerts/' + ${a.id} + '/resolve'}" method="post">
+                                <button class="resolve-button" type="submit">Mark Cleaned</button>
+                            </form>
                         </div>
                     </div>
                 </details>
@@ -181,12 +103,11 @@
 
         <article class="card form-card" id="settings">
             <h2>Log Daily Generation Reading</h2>
-            <form th:action="@{/readings/save}" method="post" class="reading-form" id="readingForm">
+            <form th:action="@{/readings/save}" method="post" class="reading-form">
                 <div class="form-field">
                     <label for="readingSite">Site</label>
                     <select id="readingSite" name="siteId" required>
-                        <option th:each="s : ${sites}" th:value="${s.id}" th:data-capacity-kw="${s.capacityKw}"
-                                th:selected="${selectedSite != null and s.id == selectedSite.id}"
+                        <option th:each="s : ${sites}" th:value="${s.id}"
                                 th:text="${s.siteName + ' (' + s.capacityKw + ' kWp)'}"></option>
                     </select>
                 </div>
@@ -207,66 +128,20 @@
         </article>
     </section>
 
-    <article class="card heatmap-card" id="rooftopHeatmapCard" aria-labelledby="heatmapTitle">
-        <div class="heatmap-heading">
-            <div>
-                <h2 id="heatmapTitle">Rooftop Array Heatmap</h2>
-                <p id="heatmapSiteContext">String-level telemetry is simulated from the selected site's latest PR.</p>
-            </div>
-            <div class="heatmap-legend" aria-label="String performance thresholds">
-                <span class="heatmap-legend-item"><i class="heatmap-legend-dot heatmap-healthy"></i>≥80% PR</span>
-                <span class="heatmap-legend-item"><i class="heatmap-legend-dot heatmap-watch"></i>75–79% PR</span>
-                <span class="heatmap-legend-item"><i class="heatmap-legend-dot heatmap-soiled"></i>&lt;75% PR</span>
-            </div>
-        </div>
-        <div class="string-heatmap-grid" id="stringHeatmapGrid" role="group"
-             aria-label="Twelve simulated solar panel strings"></div>
-        <p class="heatmap-note">Select a string to inspect its ESP32 node and dispatch a simulated wash request.</p>
-
-        <section class="string-popover" id="stringDetailsPopover" role="dialog" aria-modal="false"
-                 aria-labelledby="stringPopoverTitle" hidden>
-            <div class="string-popover-heading">
-                <div>
-                    <h3 id="stringPopoverTitle">String details</h3>
-                    <span class="string-popover-pr" id="stringPopoverPr"></span>
-                </div>
-                <button class="string-popover-close" id="closeStringPopover" type="button"
-                        aria-label="Close string details">×</button>
-            </div>
-            <dl class="string-details">
-                <div><dt>ESP32 node ID</dt><dd id="stringNodeId"></dd></div>
-                <div><dt>Cell temperature</dt><dd id="stringCellTemperature"></dd></div>
-                <div><dt>Dust opacity</dt><dd id="stringDustOpacity"></dd></div>
-            </dl>
-            <button class="dispatch-wash-button" id="dispatchWashButton" type="button">Dispatch Wash</button>
-            <p class="wash-dispatch-status" id="washDispatchStatus" role="status" aria-live="polite"></p>
-        </section>
-    </article>
-
-    <section class="card readings-card" id="readings-section" aria-labelledby="readingsTitle">
+    <section class="card readings-card" id="analysis-section" aria-labelledby="readingsTitle">
         <div class="readings-heading">
             <h2 id="readingsTitle">Recent Readings</h2>
-            <div class="reading-controls">
-                <div class="filter-pills" role="group" aria-label="Filter readings by performance">
-                    <button class="filter-pill active" type="button" data-reading-filter="all"
-                            aria-pressed="true">All</button>
-                    <button class="filter-pill" type="button" data-reading-filter="low"
-                            aria-pressed="false">LOW PR (&lt;75%)</button>
-                    <button class="filter-pill" type="button" data-reading-filter="optimal"
-                            aria-pressed="false">OPTIMAL (&gt;=75%)</button>
-                </div>
-                <label class="search-box">
-                    <span class="search-icon" aria-hidden="true"></span>
-                    <span class="visually-hidden">Search readings</span>
-                    <input type="search" id="searchInput" placeholder="Search readings..." autocomplete="off">
-                </label>
-            </div>
+            <label class="search-box">
+                <span class="search-icon" aria-hidden="true"></span>
+                <span class="visually-hidden">Search readings</span>
+                <input type="search" id="searchInput" placeholder="Search readings..." autocomplete="off">
+            </label>
         </div>
         <div class="table-wrap">
             <table id="readingsTable">
                 <thead>
                 <tr>
-                    <th scope="col">Timestamp</th>
+                    <th scope="col">Date</th>
                     <th scope="col">Site</th>
                     <th scope="col">Energy (kWh)</th>
                     <th scope="col">Irradiance (kWh/m²)</th>
@@ -275,11 +150,8 @@
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="r : ${readings}"
-                    th:attr="data-performance-ratio=${r.performanceRatio}"
-                    th:classappend="${r.performanceRatio < 75.0} ? 'reading-row-low' : ''">
-                    <td class="reading-timestamp" th:attr="data-timestamp=${r.readingTimestamp}"
-                        th:text="${r.readingDate}"></td>
+                <tr th:each="r : ${readings}">
+                    <td th:text="${r.readingDate}"></td>
                     <td th:text="${r.solarSite.siteName}"></td>
                     <td th:text="${#numbers.formatDecimal(r.energyKwh, 1, 1)}"></td>
                     <td th:text="${#numbers.formatDecimal(r.irradiance, 1, 1)}"></td>
@@ -291,88 +163,8 @@
                 </tr>
                 </tbody>
             </table>
-            <p class="empty-search" id="emptySearch" hidden>No readings match your search or filters.</p>
+            <p class="empty-search" id="emptySearch" hidden>No readings match your search.</p>
         </div>
-        <div class="pagination-controls" id="readingPagination" hidden>
-            <button class="page-button" id="previousPage" type="button" disabled>Previous</button>
-            <span class="page-indicator" id="pageIndicator" aria-live="polite">Page 1 of 1</span>
-            <button class="page-button" id="nextPage" type="button" disabled>Next</button>
-        </div>
-    </section>
-    </div>
-
-    <section class="analysis-view" id="analysis-section" aria-labelledby="analysisTitle" hidden>
-        <div class="analysis-heading">
-            <div>
-                <h1 id="analysisTitle">Site Analysis</h1>
-                <p id="analysisSiteName">Select a solar site to view its analysis.</p>
-            </div>
-            <span class="analysis-period">Last 7 days</span>
-        </div>
-
-        <div class="analysis-kpi-grid">
-            <article class="card analysis-metric-card">
-                <h2>Estimated Energy Lost (kWh)</h2>
-                <p class="analysis-value" id="analysisEnergyLost">—</p>
-                <p class="analysis-caption">Shortfall from the 75% PR target</p>
-            </article>
-            <article class="card analysis-metric-card">
-                <h2>Estimated Financial Loss (₹)</h2>
-                <p class="analysis-value" id="analysisFinancialLoss">—</p>
-                <p class="analysis-caption">Calculated at ₹7.50 per kWh</p>
-            </article>
-            <article class="card analysis-metric-card">
-                <h2>Soiling Degradation Rate</h2>
-                <p class="analysis-value" id="analysisDegradationRate">—</p>
-                <p class="analysis-caption">% PR drop per day from daily averages</p>
-            </article>
-        </div>
-
-        <article class="card cleaning-optimizer-card" aria-labelledby="cleaningOptimizerTitle">
-            <div class="cleaning-optimizer-heading">
-                <div>
-                    <h2 id="cleaningOptimizerTitle">Cleaning ROI &amp; Break-Even Optimizer</h2>
-                    <p>Estimate recovery against the 82% PR baseline using recent irradiance-normalized output.</p>
-                </div>
-                <span class="cleaning-recommendation cleaning-recommendation-wait" id="cleaningRecommendation"
-                      role="status" aria-live="polite">Waiting for site data</span>
-            </div>
-            <div class="cleaning-optimizer-layout">
-                <label class="cleaning-cost-field" for="cleaningCrewCost">
-                    Cleaning crew cost (₹)
-                    <input id="cleaningCrewCost" type="number" min="0" step="50" value="1500" inputmode="decimal">
-                </label>
-                <dl class="cleaning-optimizer-metrics">
-                    <div>
-                        <dt>Daily energy loss</dt>
-                        <dd id="cleaningDailyEnergyLoss">—</dd>
-                    </div>
-                    <div>
-                        <dt>Daily revenue loss</dt>
-                        <dd id="cleaningDailyRevenueLoss">—</dd>
-                    </div>
-                    <div>
-                        <dt>Payback period</dt>
-                        <dd id="cleaningPaybackPeriod">—</dd>
-                    </div>
-                </dl>
-            </div>
-            <p class="cleaning-optimizer-note" id="cleaningOptimizerNote">
-                Rain forecast is unavailable; the recommendation uses estimated loss only.
-            </p>
-        </article>
-
-        <article class="card analysis-chart-card">
-            <div class="card-heading">
-                <h2>Actual vs. Weather-Normalized Expected Energy</h2>
-                <span class="chart-unit">kWh per day</span>
-            </div>
-            <div class="analysis-chart-wrap">
-                <canvas id="energyComparisonChart" role="img"
-                        aria-label="Actual and weather-normalized expected energy over the last seven days"></canvas>
-            </div>
-        </article>
-        <p class="analysis-status" id="analysisStatus" role="status" aria-live="polite"></p>
     </section>
 </main>
 
@@ -402,65 +194,6 @@
         </div>
     </form>
 </div>
-
-<div class="modal-backdrop" id="fleetOverviewModal" role="dialog" aria-modal="true"
-     aria-labelledby="fleetOverviewTitle" aria-hidden="true" hidden>
-    <section class="modal-card fleet-modal-card">
-        <div class="modal-header">
-            <div>
-                <h2 id="fleetOverviewTitle">Fleet Overview</h2>
-                <p class="fleet-modal-description">Select a site card to view its dashboard.</p>
-            </div>
-            <button type="button" class="modal-close" data-modal-close aria-label="Close dialog">×</button>
-        </div>
-        <div class="fleet-site-grid" id="fleetSiteGrid"></div>
-        <p class="fleet-overview-status" id="fleetOverviewStatus" role="status" aria-live="polite"></p>
-    </section>
-</div>
-
-<div class="toast" id="alertToast" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"></div>
-
-<button class="copilot-launcher" id="copilotToggle" type="button" aria-controls="solarGridCopilot"
-        aria-expanded="false" aria-label="Open SolarGrid AI Copilot">
-    <span aria-hidden="true">✦</span>
-    <span>SolarGrid AI Copilot</span>
-</button>
-
-<aside class="copilot-drawer" id="solarGridCopilot" aria-labelledby="copilotTitle" hidden>
-    <div class="copilot-header">
-        <div>
-            <h2 id="copilotTitle">SolarGrid AI Copilot</h2>
-            <p id="copilotContextSummary" aria-live="polite">Reading the selected site's live dashboard context…</p>
-        </div>
-        <button class="copilot-close" id="copilotClose" type="button" aria-label="Close SolarGrid AI Copilot">
-            ×
-        </button>
-    </div>
-    <div class="copilot-prompts" role="group" aria-label="Quick prompts">
-        <button type="button" class="copilot-prompt" data-copilot-prompt="Diagnose current PR drop">
-            Diagnose current PR drop
-        </button>
-        <button type="button" class="copilot-prompt" data-copilot-prompt="Estimate cleaning ROI">
-            Estimate cleaning ROI
-        </button>
-        <button type="button" class="copilot-prompt" data-copilot-prompt="Generate maintenance work order">
-            Generate maintenance work order
-        </button>
-    </div>
-    <div class="copilot-messages" id="copilotMessages" role="log" aria-live="polite" aria-relevant="additions">
-        <article class="copilot-message copilot-message-assistant">
-            <span class="copilot-message-author">Copilot</span>
-            <p>I can assess the selected site's latest PR, active warnings, recent readings, and seven-day weather-normalized energy.</p>
-        </article>
-    </div>
-    <form class="copilot-form" id="copilotForm">
-        <label class="visually-hidden" for="copilotInput">Ask SolarGrid AI Copilot</label>
-        <input id="copilotInput" name="prompt" type="text" maxlength="500"
-               placeholder="Ask about this site's performance…" autocomplete="off" required>
-        <button class="copilot-send" id="copilotSend" type="submit">Send</button>
-    </form>
-    <p class="copilot-status" id="copilotStatus" role="status" aria-live="polite"></p>
-</aside>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script th:src="@{/js/dashboard.js}" defer></script>
