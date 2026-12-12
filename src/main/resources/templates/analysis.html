@@ -37,7 +37,6 @@
             <a class="nav-link" th:href="${allSitesMode ? '/dashboard?siteId=all' : selectedSite == null ? '/dashboard' : '/dashboard?siteId=' + selectedSite.id}">Dashboard</a>
             <a class="nav-link active" th:href="${allSitesMode ? '/analysis?siteId=all' : selectedSite == null ? '/analysis' : '/analysis?siteId=' + selectedSite.id}"
                aria-current="page">Analysis</a>
-            <a class="nav-link" th:href="${allSitesMode ? '/dashboard?siteId=all#alerts-section' : selectedSite == null ? '/dashboard#alerts-section' : '/dashboard?siteId=' + selectedSite.id + '#alerts-section'}">Alerts</a>
         </nav>
 
         <span class="user-badge" th:text="${username}">username</span>

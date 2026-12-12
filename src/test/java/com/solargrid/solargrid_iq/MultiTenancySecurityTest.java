@@ -421,9 +421,12 @@ class MultiTenancySecurityTest {
         SolarSite eastSite = createTestSite(eastOwner, "Admin east " + UUID.randomUUID(), 10.0);
         SolarSite eastSecondSite = createTestSite(eastOwner, "Admin east second " + UUID.randomUUID(), 30.0);
         SolarSite westSite = createTestSite(westOwner, "Admin west " + UUID.randomUUID(), 20.0);
-        eastSite.setState("Karnataka");
-        eastSecondSite.setState("Karnataka");
-        westSite.setState("Maharashtra");
+        String comparisonKey = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        String eastState = "Karnataka " + comparisonKey;
+        String westState = "Maharashtra " + comparisonKey;
+        eastSite.setState(eastState);
+        eastSecondSite.setState(eastState);
+        westSite.setState(westState);
         siteRepository.save(eastSite);
         siteRepository.save(eastSecondSite);
         siteRepository.save(westSite);
@@ -444,8 +447,8 @@ class MultiTenancySecurityTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("National State Comparison")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("stateEnergyChart")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("statePrChart")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Karnataka")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Maharashtra")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(eastState)))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(westState)))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("View Sites")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("75% operational target")));
 
@@ -462,9 +465,9 @@ class MultiTenancySecurityTest {
                         "State,Owners,Sites,Capacity_kWp,Actual_Energy_kWh,Ideal_Baseline_kWh,"
                                 + "Soiling_Loss_kWh,Weighted_Avg_PR_Percent,Active_Alerts")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "\"Karnataka\",1,2,40.00,115.00,200.00,85.00,57.50,1")))
+                        "\"" + eastState + "\",1,2,40.00,115.00,200.00,85.00,57.50,1")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "\"Maharashtra\",1,1,20.00,90.00,100.00,10.00,90.00,0")));
+                        "\"" + westState + "\",1,1,20.00,90.00,100.00,10.00,90.00,0")));
 
         mockMvc.perform(get("/admin/dashboard").with(user("regular").roles("USER")))
                 .andExpect(status().isForbidden());

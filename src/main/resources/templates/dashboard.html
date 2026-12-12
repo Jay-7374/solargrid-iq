@@ -36,7 +36,6 @@
                aria-current="page">Dashboard</a>
             <a class="nav-link"
                th:href="${allSitesMode ? '/analysis?siteId=all' : selectedSite == null ? '/analysis' : '/analysis?siteId=' + selectedSite.id}">Analysis</a>
-            <a class="nav-link" href="#alerts-section">Alerts</a>
         </nav>
 
         <span class="user-badge" th:text="${username}">username</span>
