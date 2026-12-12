@@ -411,6 +411,73 @@ class MultiTenancySecurityTest {
 
     @Test
     @Transactional
+    void adminStateComparisonAndCsvAreAdminOnlyAndRespectPeriodDates() throws Exception {
+        AppUser eastOwner = accountService.registerUser(
+                "admin_east_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10),
+                "password-123");
+        AppUser westOwner = accountService.registerUser(
+                "admin_west_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10),
+                "password-123");
+        SolarSite eastSite = createTestSite(eastOwner, "Admin east " + UUID.randomUUID(), 10.0);
+        SolarSite eastSecondSite = createTestSite(eastOwner, "Admin east second " + UUID.randomUUID(), 30.0);
+        SolarSite westSite = createTestSite(westOwner, "Admin west " + UUID.randomUUID(), 20.0);
+        eastSite.setState("Karnataka");
+        eastSecondSite.setState("Karnataka");
+        westSite.setState("Maharashtra");
+        siteRepository.save(eastSite);
+        siteRepository.save(eastSecondSite);
+        siteRepository.save(westSite);
+
+        LocalDate reportDate = LocalDate.now();
+        monitoringService.recordReading(eastSite.getId(), reportDate, LocalTime.of(9, 0), 25.0, 5.0);
+        monitoringService.recordReading(eastSecondSite.getId(), reportDate, LocalTime.of(9, 0), 90.0, 5.0);
+        monitoringService.recordReading(westSite.getId(), reportDate, LocalTime.of(9, 0), 90.0, 5.0);
+        AlertLog activeAlert = new AlertLog(eastSite, reportDate, "Open soiling incident");
+        alertRepository.save(activeAlert);
+
+        mockMvc.perform(get("/admin/dashboard")
+                        .param("period", "all")
+                        .param("from", reportDate.toString())
+                        .param("to", reportDate.toString())
+                        .with(user(adminUsername).roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("National State Comparison")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("stateEnergyChart")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("statePrChart")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Karnataka")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Maharashtra")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("View Sites")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("75% operational target")));
+
+        mockMvc.perform(get("/admin/dashboard/export")
+                        .param("period", "all")
+                        .param("from", reportDate.toString())
+                        .param("to", reportDate.toString())
+                        .with(user(adminUsername).roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition",
+                        "attachment; filename=\"national-state-comparison-all.csv\""))
+                .andExpect(header().string("Content-Type", "text/csv; charset=UTF-8"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "State,Owners,Sites,Capacity_kWp,Actual_Energy_kWh,Ideal_Baseline_kWh,"
+                                + "Soiling_Loss_kWh,Weighted_Avg_PR_Percent,Active_Alerts")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "\"Karnataka\",1,2,40.00,115.00,200.00,85.00,57.50,1")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "\"Maharashtra\",1,1,20.00,90.00,100.00,10.00,90.00,0")));
+
+        mockMvc.perform(get("/admin/dashboard").with(user("regular").roles("USER")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/dashboard/export").with(user("regular").roles("USER")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/dashboard/export"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Location", "/login"));
+    }
+
+    @Test
+    @Transactional
     void registrationIgnoresAttemptedAdminRole() throws Exception {
         String username = "test_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
 

@@ -1792,3 +1792,176 @@ body.modal-open {
         padding: 24px;
     }
 }
+
+.admin-report-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--card-shadow);
+}
+
+.period-pills,
+.report-date-fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.period-pills button {
+    min-height: 34px;
+    padding: 7px 11px;
+    color: #475569;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.period-pills button.selected {
+    color: #fff;
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+
+.report-date-fields label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.report-date-fields input {
+    min-height: 34px;
+    padding: 6px 8px;
+    color: #1e293b;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font: inherit;
+}
+
+.csv-export-button,
+.admin-back-link {
+    display: inline-flex;
+    min-height: 34px;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 11px;
+    color: #166534;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.csv-export-button:hover,
+.admin-back-link:hover {
+    background: #dcfce7;
+}
+
+.state-summary-metrics {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.state-summary-metrics .admin-metric p {
+    font-size: clamp(20px, 2vw, 27px);
+}
+
+.state-summary-metrics .admin-metric > span strong {
+    color: #334155;
+}
+
+.admin-chart-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.admin-chart-card {
+    min-width: 0;
+    padding: 18px;
+}
+
+.admin-chart-scroll {
+    max-height: 460px;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.admin-chart-wrap {
+    position: relative;
+    min-height: 260px;
+}
+
+.admin-empty-note {
+    margin: 0 0 12px;
+    padding: 11px 13px;
+    color: #64748b;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    font-size: 12px;
+}
+
+.state-comparison-table {
+    min-width: 1120px;
+}
+
+@media (max-width: 1100px) {
+    .state-summary-metrics {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .admin-report-controls {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 820px) {
+    .admin-chart-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 700px) {
+    .state-summary-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    .report-date-fields {
+        width: 100%;
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .report-date-fields label,
+    .report-date-fields input,
+    .report-date-fields .filter-submit,
+    .report-date-fields .csv-export-button {
+        width: 100%;
+    }
+
+    .admin-chart-card,
+    .admin-table-card {
+        padding: 14px 12px;
+    }
+
+    .admin-chart-scroll {
+        max-height: 460px;
+    }
+}

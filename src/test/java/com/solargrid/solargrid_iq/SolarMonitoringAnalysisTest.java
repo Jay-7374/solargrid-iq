@@ -1,12 +1,15 @@
 package com.solargrid.solargrid_iq;
 
 import com.solargrid.solargrid_iq.dto.AnalysisTimeframe;
+import com.solargrid.solargrid_iq.dto.AdminComparisonPeriod;
 import com.solargrid.solargrid_iq.dto.PortfolioAnalysis;
+import com.solargrid.solargrid_iq.model.AppUser;
 import com.solargrid.solargrid_iq.model.AlertLog;
 import com.solargrid.solargrid_iq.model.DailyReading;
 import com.solargrid.solargrid_iq.model.ReminderCadence;
 import com.solargrid.solargrid_iq.model.SolarSite;
 import com.solargrid.solargrid_iq.model.SystemSyncState;
+import com.solargrid.solargrid_iq.model.UserRole;
 import com.solargrid.solargrid_iq.repository.AlertLogRepository;
 import com.solargrid.solargrid_iq.repository.AppUserRepository;
 import com.solargrid.solargrid_iq.repository.DailyReadingRepository;
@@ -237,6 +240,56 @@ class SolarMonitoringAnalysisTest {
         assertEquals("Asia/Kolkata", schedule.zone());
     }
 
+    @Test
+    void adminStateComparisonAggregatesCapacityWeightedEnergyAndActiveAlerts() {
+        AppUser ownerA = new AppUser("owner-a", "password", UserRole.USER);
+        ownerA.setId(31L);
+        AppUser ownerB = new AppUser("owner-b", "password", UserRole.USER);
+        ownerB.setId(32L);
+        SolarSite east = site(31L, "East A", 10.0, "Karnataka", ownerA);
+        SolarSite eastSecond = site(32L, "East B", 30.0, "Karnataka", ownerA);
+        SolarSite west = site(33L, "West", 20.0, " Maharashtra ", ownerB);
+        SolarSite unregisteredForReport = site(34L, "Orphan reading", 100.0, "Unregistered State", ownerB);
+        when(siteRepository.findAll()).thenReturn(List.of(east, eastSecond, west));
+
+        LocalDate reportDate = LocalDate.now();
+        when(readingRepository.findAll()).thenReturn(List.of(
+                reading(east, reportDate, LocalTime.NOON, 25.0, 5.0, 50.0),
+                reading(eastSecond, reportDate, LocalTime.NOON, 90.0, 5.0, 60.0),
+                reading(west, reportDate, LocalTime.NOON, 90.0, 5.0, 90.0),
+                reading(unregisteredForReport, reportDate, LocalTime.NOON, 500.0, 10.0, 50.0)));
+        when(alertRepository.findByResolvedFalseOrderByReadingDateAscIdAsc()).thenReturn(List.of(
+                new AlertLog(east, reportDate, "Open incident")));
+
+        var report = service.getAdminStateComparison(
+                AdminComparisonPeriod.ALL, reportDate, reportDate);
+
+        assertEquals(2, report.totalStates());
+        assertEquals(3, report.totalSites());
+        assertEquals(60.0, report.totalCapacityKw(), 0.001);
+        assertEquals(205.0, report.actualEnergyKwh(), 0.001);
+        assertEquals(300.0, report.idealCleanBaselineKwh(), 0.001);
+        assertEquals(95.0, report.soilingLossKwh(), 0.001);
+        assertEquals(68.333, report.weightedAvgPr(), 0.001);
+        assertEquals(1, report.activeAlertsCount());
+
+        var karnataka = report.states().get(0);
+        assertEquals("Karnataka", karnataka.state());
+        assertEquals(1, karnataka.ownersCount());
+        assertEquals(2, karnataka.sitesCount());
+        assertEquals(40.0, karnataka.totalCapacityKw(), 0.001);
+        assertEquals(115.0, karnataka.actualEnergyKwh(), 0.001);
+        assertEquals(200.0, karnataka.idealCleanBaselineKwh(), 0.001);
+        assertEquals(85.0, karnataka.soilingLossKwh(), 0.001);
+        assertEquals(57.5, karnataka.weightedAvgPr(), 0.001);
+        assertEquals(1, karnataka.activeAlertsCount());
+
+        var maharashtra = report.states().get(1);
+        assertEquals("Maharashtra", maharashtra.state());
+        assertEquals(1, maharashtra.ownersCount());
+        assertEquals(90.0, maharashtra.weightedAvgPr(), 0.001);
+    }
+
     private void assertReminderInterval(ReminderCadence cadence, int intervalDays) {
         LocalDateTime initialReminder = LocalDateTime.of(2026, 1, 1, 16, 0);
         LocalDateTime beforeDue = initialReminder.plusDays(intervalDays - 1L);
@@ -301,6 +354,13 @@ class SolarMonitoringAnalysisTest {
     private SolarSite site(Long id, String name, double capacity) {
         SolarSite site = new SolarSite(name, capacity, "Test location");
         site.setId(id);
+        return site;
+    }
+
+    private SolarSite site(Long id, String name, double capacity, String state, AppUser owner) {
+        SolarSite site = site(id, name, capacity);
+        site.setState(state);
+        site.setOwner(owner);
         return site;
     }
 }

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>National Oversight — SolarGrid IQ</title>
+    <title>National State Comparison — SolarGrid IQ</title>
     <link rel="stylesheet" th:href="@{/css/dashboard.css}">
 </head>
 <body>
@@ -25,50 +25,158 @@
     <section class="admin-heading">
         <div>
             <p class="eyebrow">REGULATOR VIEW</p>
-            <h1>National Solar Grid Overview</h1>
-            <p>Read-only visibility across registered solar sites in India.</p>
+            <h1>National State Comparison</h1>
+            <p>Generation, clean-output baseline, performance, and active incidents across registered states.</p>
         </div>
-        <form th:action="@{/admin/dashboard}" method="get" class="state-filter-form">
-            <label for="adminStateFilter">Filter by state</label>
-            <select id="adminStateFilter" name="state">
-                <option value="" th:selected="${dashboard.selectedState == null}">All states</option>
-                <option th:each="state : ${dashboard.states}" th:value="${state}"
-                        th:selected="${state == dashboard.selectedState}" th:text="${state}"></option>
-            </select>
-            <button class="filter-submit" type="submit">Apply</button>
-        </form>
     </section>
 
-    <section class="admin-metrics" aria-label="National metrics">
+    <form th:action="@{/admin/dashboard}" method="get" class="admin-report-controls">
+        <div class="period-pills" role="group" aria-label="Reporting period">
+            <button th:each="option : ${periods}" type="submit" name="period" th:value="${option.parameterValue}"
+                    th:classappend="${period == option.parameterValue} ? ' selected'"
+                    th:text="${option.parameterValue == 'all' ? 'All Time' : #strings.capitalize(option.parameterValue)}">
+                All Time
+            </button>
+        </div>
+        <div class="report-date-fields">
+            <label for="reportFrom">From
+                <input id="reportFrom" type="date" name="from" th:value="${from}">
+            </label>
+            <label for="reportTo">To
+                <input id="reportTo" type="date" name="to" th:value="${to}">
+            </label>
+            <button class="filter-submit" type="submit">Apply Dates</button>
+            <a class="csv-export-button"
+               th:href="@{/admin/dashboard/export(period=${period}, from=${from}, to=${to})}">Export CSV</a>
+        </div>
+    </form>
+
+    <section class="admin-metrics state-summary-metrics" aria-label="National portfolio summary">
         <article class="card admin-metric">
-            <h2>Total National Installed Capacity</h2>
-            <p><span th:text="${#numbers.formatDecimal(dashboard.nationalCapacityKw, 1, 1)}">0.0</span> kWp</p>
-            <span>Across all registered states</span>
+            <h2>Total States</h2>
+            <p th:text="${comparison.totalStates}">0</p>
+            <span>With registered solar sites</span>
         </article>
         <article class="card admin-metric">
-            <h2>Overall Energy Generated</h2>
-            <p><span th:text="${#numbers.formatDecimal(dashboard.nationalEnergyKwh, 1, 1)}">0.0</span> kWh</p>
-            <span>All recorded generation across India</span>
+            <h2>Sites &amp; Installed Capacity</h2>
+            <p><span th:text="${comparison.totalSites}">0</span> Sites</p>
+            <span><strong th:text="${#numbers.formatDecimal(comparison.totalCapacityKw, 1, 1)}">0.0</strong> kWp total</span>
         </article>
         <article class="card admin-metric">
-            <h2 th:text="${dashboard.selectedState == null ? 'State Filter Energy' : dashboard.selectedState + ' Energy Generated'}">
-                State Filter Energy
-            </h2>
-            <p><span th:text="${#numbers.formatDecimal(dashboard.selectedStateEnergyKwh, 1, 1)}">0.0</span> kWh</p>
-            <span th:text="${dashboard.selectedState == null ? 'Choose a state to filter this metric' : 'For the selected state'}">
-                Choose a state to filter this metric
-            </span>
+            <h2>Generated vs. Ideal Baseline</h2>
+            <p><span th:text="${#numbers.formatDecimal(comparison.actualEnergyKwh, 1, 1)}">0.0</span> kWh</p>
+            <span>Ideal clean output: <strong th:text="${#numbers.formatDecimal(comparison.idealCleanBaselineKwh, 1, 1)}">0.0</strong> kWh</span>
+        </article>
+        <article class="card admin-metric">
+            <h2>National Weighted Avg PR</h2>
+            <p><span th:text="${#numbers.formatDecimal(comparison.weightedAvgPr, 1, 1)}">0.0</span>%</p>
+            <span>Capacity-irradiance weighted</span>
+        </article>
+        <article class="card admin-metric">
+            <h2>Active Soiling Alerts</h2>
+            <p th:text="${comparison.activeAlertsCount}">0</p>
+            <span>Unresolved incidents</span>
+        </article>
+    </section>
+
+    <section class="admin-chart-grid" aria-label="State comparison charts">
+        <article class="card admin-chart-card">
+            <div class="admin-section-heading">
+                <div>
+                    <h2>Energy vs. Ideal Clean Baseline</h2>
+                    <p>Generation and expected clean output by state (kWh).</p>
+                </div>
+            </div>
+            <div class="admin-chart-scroll">
+              <div class="admin-chart-wrap">
+                <canvas id="stateEnergyChart" role="img" aria-label="Grouped state energy and ideal baseline chart"
+                        th:data-states="${#strings.listJoin(comparison.states.![state], '|')}"
+                        th:data-actual="${#strings.listJoin(comparison.states.![actualEnergyKwh], '|')}"
+                        th:data-ideal="${#strings.listJoin(comparison.states.![idealCleanBaselineKwh], '|')}"></canvas>
+              </div>
+            </div>
+        </article>
+        <article class="card admin-chart-card">
+            <div class="admin-section-heading">
+                <div>
+                    <h2>Weighted Average Performance Ratio</h2>
+                    <p>State comparison against the 75% operational target.</p>
+                </div>
+            </div>
+            <div class="admin-chart-scroll">
+              <div class="admin-chart-wrap">
+                <canvas id="statePrChart" role="img" aria-label="State weighted average performance ratio with target"
+                        th:data-states="${#strings.listJoin(comparison.states.![state], '|')}"
+                        th:data-prs="${#strings.listJoin(comparison.states.![weightedAvgPr], '|')}"></canvas>
+              </div>
+            </div>
         </article>
     </section>
 
     <section class="card admin-table-card">
         <div class="admin-section-heading">
             <div>
-                <h2>Solar Sites</h2>
-                <p th:text="${dashboard.selectedState == null ? 'All registered sites' : 'Sites in ' + dashboard.selectedState}">
-                    All registered sites
+                <h2>State-by-State Comparison Report</h2>
+                <p th:text="${period == 'all' ? 'All recorded readings' : #strings.capitalize(period) + ' reporting period'}">
+                    All recorded readings
                 </p>
             </div>
+        </div>
+        <p class="admin-empty-note" th:if="${comparison.totalSites == 0}">
+            No registered solar sites are available for comparison.
+        </p>
+        <p class="admin-empty-note" th:if="${comparison.totalSites > 0 and comparison.readingsCount == 0}">
+            No readings match this period and date filter; registered site and capacity totals are still shown.
+        </p>
+        <div class="table-wrap">
+            <table class="admin-table state-comparison-table">
+                <thead>
+                <tr>
+                    <th scope="col">State</th>
+                    <th scope="col">Owners</th>
+                    <th scope="col">Sites</th>
+                    <th scope="col">Capacity (kWp)</th>
+                    <th scope="col">Actual Energy (kWh)</th>
+                    <th scope="col">Ideal Baseline (kWh)</th>
+                    <th scope="col">Soiling Loss (kWh)</th>
+                    <th scope="col">Weighted Avg PR (%)</th>
+                    <th scope="col">Active Alerts</th>
+                    <th scope="col">Sites</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="row : ${comparison.states}">
+                    <td th:text="${row.state}">State</td>
+                    <td th:text="${row.ownersCount}">0</td>
+                    <td th:text="${row.sitesCount}">0</td>
+                    <td th:text="${#numbers.formatDecimal(row.totalCapacityKw, 1, 1)}">0.0</td>
+                    <td th:text="${#numbers.formatDecimal(row.actualEnergyKwh, 1, 1)}">0.0</td>
+                    <td th:text="${#numbers.formatDecimal(row.idealCleanBaselineKwh, 1, 1)}">0.0</td>
+                    <td th:text="${#numbers.formatDecimal(row.soilingLossKwh, 1, 1)}">0.0</td>
+                    <td th:text="${#numbers.formatDecimal(row.weightedAvgPr, 1, 1)}">0.0</td>
+                    <td th:text="${row.activeAlertsCount}">0</td>
+                    <td>
+                        <a th:href="@{/admin/dashboard(state=${row.state}, period=${period}, from=${from}, to=${to})}">
+                            View Sites
+                        </a>
+                    </td>
+                </tr>
+                <tr th:if="${comparison.states.isEmpty()}">
+                    <td colspan="10" class="table-empty">No sites or readings match this report.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card admin-table-card" th:if="${dashboard != null and dashboard.selectedState != null}">
+        <div class="admin-section-heading">
+            <div>
+                <h2 th:text="${'Sites in ' + dashboard.selectedState}">Sites in state</h2>
+                <p>Registered sites and current unresolved incident counts.</p>
+            </div>
+            <a class="admin-back-link"
+               th:href="@{/admin/dashboard(period=${period}, from=${from}, to=${to})}">All states</a>
         </div>
         <div class="table-wrap">
             <table class="admin-table">
@@ -86,37 +194,21 @@
                 <tr th:each="site : ${dashboard.sites}">
                     <td><a th:href="@{'/admin/sites/' + ${site.siteId}}" th:text="${site.siteName}">Site</a></td>
                     <td th:text="${site.ownerUsername}"></td>
-                    <td th:text="${site.state}"></td>
+                    <td th:text="${site.state == null or #strings.isEmpty(site.state.trim()) ? 'Unspecified' : site.state}"></td>
                     <td th:text="${#numbers.formatDecimal(site.capacityKw, 1, 1)}"></td>
                     <td th:text="${site.latestPerformanceRatio == null ? 'No data' : #numbers.formatDecimal(site.latestPerformanceRatio, 1, 1) + '%'}"></td>
-                    <td>
-                        <span class="status-pill"
-                              th:classappend="${site.activeAlertCount > 0 ? ' status-low' : ' status-optimal'}"
-                              th:text="${site.activeAlertCount > 0 ? site.activeAlertCount + ' ACTIVE' : 'NONE'}">NONE</span>
-                    </td>
+                    <td th:text="${site.activeAlertCount}"></td>
                 </tr>
                 <tr th:if="${dashboard.sites.isEmpty()}">
-                    <td colspan="6" class="table-empty">No solar sites match this state.</td>
+                    <td colspan="6" class="table-empty">No solar sites are registered in this state.</td>
                 </tr>
                 </tbody>
             </table>
         </div>
     </section>
-
-    <section class="card state-energy-card">
-        <div class="admin-section-heading">
-            <div>
-                <h2>State-wise Energy Generation</h2>
-                <p>Total recorded generation grouped by site state.</p>
-            </div>
-        </div>
-        <div class="state-energy-grid">
-            <article class="state-energy-item" th:each="entry : ${dashboard.energyByState}">
-                <span th:text="${entry.state}">State</span>
-                <strong><span th:text="${#numbers.formatDecimal(entry.energyKwh, 1, 1)}">0.0</span> kWh</strong>
-            </article>
-        </div>
-    </section>
 </main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script th:src="@{/js/admin-dashboard.js}" defer></script>
 </body>
 </html>

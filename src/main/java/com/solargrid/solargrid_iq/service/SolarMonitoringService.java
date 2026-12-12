@@ -1,7 +1,9 @@
 package com.solargrid.solargrid_iq.service;
 
 import com.solargrid.solargrid_iq.dto.AdminDashboardData;
+import com.solargrid.solargrid_iq.dto.AdminComparisonPeriod;
 import com.solargrid.solargrid_iq.dto.AdminSiteSummary;
+import com.solargrid.solargrid_iq.dto.AdminStateComparisonReport;
 import com.solargrid.solargrid_iq.dto.AnalysisReport;
 import com.solargrid.solargrid_iq.dto.AnalysisTimeframe;
 import com.solargrid.solargrid_iq.dto.PortfolioAnalysis;
@@ -9,13 +11,16 @@ import com.solargrid.solargrid_iq.dto.PortfolioDashboard;
 import com.solargrid.solargrid_iq.dto.PortfolioSiteSummary;
 import com.solargrid.solargrid_iq.dto.PeriodAnalysis;
 import com.solargrid.solargrid_iq.dto.StateEnergySummary;
+import com.solargrid.solargrid_iq.dto.StateComparisonRow;
 import com.solargrid.solargrid_iq.model.*;
 import com.solargrid.solargrid_iq.repository.*;
 import com.solargrid.solargrid_iq.util.IndianStates;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.WeekFields;
 import java.time.temporal.ChronoUnit;
@@ -32,6 +37,7 @@ import java.util.TreeMap;
 @Service
 public class SolarMonitoringService {
     private static final DateTimeFormatter READING_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+    private static final ZoneId REPORT_ZONE = ZoneId.of("Asia/Kolkata");
     private final SolarSiteRepository siteRepo;
     private final DailyReadingRepository readingRepo;
     private final AlertLogRepository alertRepo;
@@ -556,15 +562,15 @@ public class SolarMonitoringService {
     }
 
     public AdminDashboardData getAdminDashboard(String stateFilter) {
-        String selectedState = stateFilter == null || stateFilter.isBlank() ? null : stateFilter;
-        if (selectedState != null && !IndianStates.contains(selectedState)) {
-            throw new IllegalArgumentException("Select a valid Indian state.");
-        }
+        String selectedState = stateFilter == null || stateFilter.isBlank() ? null : normalizeState(stateFilter);
 
         List<SolarSite> allSites = siteRepo.findAll();
         List<SolarSite> visibleSites = selectedState == null
                 ? allSites
-                : siteRepo.findAllByStateOrderBySiteNameAsc(selectedState);
+                : allSites.stream()
+                        .filter(site -> normalizeState(site.getState()).equals(selectedState))
+                        .sorted(Comparator.comparing(SolarSite::getSiteName, Comparator.nullsLast(String::compareTo)))
+                        .toList();
         List<String> states = IndianStates.ALL;
 
         Map<String, Double> energyByState = new LinkedHashMap<>();
@@ -595,7 +601,11 @@ public class SolarMonitoringService {
         double nationalEnergy = Optional.ofNullable(readingRepo.sumAllEnergyKwh()).orElse(0.0);
         double selectedStateEnergy = selectedState == null
                 ? nationalEnergy
-                : Optional.ofNullable(readingRepo.sumEnergyKwhByState(selectedState)).orElse(0.0);
+                : readingRepo.findAll().stream()
+                        .filter(reading -> reading.getSolarSite() != null
+                                && normalizeState(reading.getSolarSite().getState()).equals(selectedState))
+                        .mapToDouble(DailyReading::getEnergyKwh)
+                        .sum();
         return new AdminDashboardData(
                 nationalCapacity,
                 nationalEnergy,
@@ -604,5 +614,123 @@ public class SolarMonitoringService {
                 states,
                 stateSummaries,
                 siteSummaries);
+    }
+
+    @Transactional(readOnly = true)
+    public AdminStateComparisonReport getAdminStateComparison(
+            AdminComparisonPeriod period, LocalDate from, LocalDate to) {
+        if (period == null) {
+            throw new IllegalArgumentException("A reporting period is required.");
+        }
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException("The start date must be on or before the end date.");
+        }
+
+        AdminComparisonPeriod.DateRange range = period.dateRange(LocalDate.now(REPORT_ZONE), from, to);
+        List<SolarSite> sites = siteRepo.findAll();
+        Map<String, StateAccumulator> byState = new TreeMap<>();
+        Map<Long, String> stateBySiteId = new LinkedHashMap<>();
+        for (SolarSite site : sites) {
+            String state = normalizeState(site.getState());
+            StateAccumulator accumulator = byState.computeIfAbsent(state, ignored -> new StateAccumulator());
+            accumulator.addSite(site);
+            if (site.getId() != null) {
+                stateBySiteId.put(site.getId(), state);
+            }
+        }
+
+        for (DailyReading reading : readingRepo.findAll()) {
+            if (reading.getSolarSite() == null || !isInDateRange(reading.getReadingDate(), range.from(), range.to())) {
+                continue;
+            }
+            String state = normalizeState(reading.getSolarSite().getState());
+            StateAccumulator accumulator = byState.computeIfAbsent(state, ignored -> new StateAccumulator());
+            accumulator.addReading(reading, reading.getSolarSite().getCapacityKw());
+        }
+
+        for (AlertLog alert : alertRepo.findByResolvedFalseOrderByReadingDateAscIdAsc()) {
+            if (!alert.isResolved() && alert.getSolarSite() != null) {
+                String state = stateBySiteId.getOrDefault(
+                        alert.getSolarSite().getId(), normalizeState(alert.getSolarSite().getState()));
+                byState.computeIfAbsent(state, ignored -> new StateAccumulator()).addActiveAlert();
+            }
+        }
+
+        List<StateComparisonRow> rows = byState.entrySet().stream()
+                .filter(entry -> entry.getValue().sitesCount > 0)
+                .map(entry -> entry.getValue().toRow(entry.getKey()))
+                .toList();
+        long siteCount = rows.stream().mapToLong(StateComparisonRow::sitesCount).sum();
+        long readingsCount = byState.values().stream()
+                .filter(accumulator -> accumulator.sitesCount > 0)
+                .mapToLong(StateAccumulator::readingsCount)
+                .sum();
+        double capacity = rows.stream().mapToDouble(StateComparisonRow::totalCapacityKw).sum();
+        double actual = rows.stream().mapToDouble(StateComparisonRow::actualEnergyKwh).sum();
+        double ideal = rows.stream().mapToDouble(StateComparisonRow::idealCleanBaselineKwh).sum();
+        long activeAlerts = rows.stream().mapToLong(StateComparisonRow::activeAlertsCount).sum();
+        return new AdminStateComparisonReport(
+                period.parameterValue(),
+                range.from(),
+                range.to(),
+                rows.size(),
+                siteCount,
+                readingsCount,
+                capacity,
+                actual,
+                ideal,
+                Math.max(0.0, ideal - actual),
+                ideal == 0.0 ? 0.0 : actual / ideal * 100.0,
+                activeAlerts,
+                rows);
+    }
+
+    private String normalizeState(String state) {
+        return state == null || state.isBlank() ? "Unspecified" : state.trim();
+    }
+
+    private static final class StateAccumulator {
+        private final Set<Long> ownerIds = new HashSet<>();
+        private long sitesCount;
+        private long activeAlertsCount;
+        private double totalCapacityKw;
+        private double actualEnergyKwh;
+        private double idealCleanBaselineKwh;
+        private long readingsCount;
+
+        private void addSite(SolarSite site) {
+            sitesCount++;
+            totalCapacityKw += site.getCapacityKw();
+            if (site.getOwner() != null && site.getOwner().getId() != null) {
+                ownerIds.add(site.getOwner().getId());
+            }
+        }
+
+        private void addReading(DailyReading reading, double capacityKw) {
+            readingsCount++;
+            actualEnergyKwh += reading.getEnergyKwh();
+            idealCleanBaselineKwh += capacityKw * reading.getIrradiance();
+        }
+
+        private void addActiveAlert() {
+            activeAlertsCount++;
+        }
+
+        private long readingsCount() {
+            return readingsCount;
+        }
+
+        private StateComparisonRow toRow(String state) {
+            return new StateComparisonRow(
+                    state,
+                    ownerIds.size(),
+                    sitesCount,
+                    totalCapacityKw,
+                    actualEnergyKwh,
+                    idealCleanBaselineKwh,
+                    Math.max(0.0, idealCleanBaselineKwh - actualEnergyKwh),
+                    idealCleanBaselineKwh == 0.0 ? 0.0 : actualEnergyKwh / idealCleanBaselineKwh * 100.0,
+                    activeAlertsCount);
+        }
     }
 }
