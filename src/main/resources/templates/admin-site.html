@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solar Site Details — SolarGrid IQ</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" th:href="@{/admin/dashboard}">
+            <span class="brand-mark" aria-hidden="true"><span>☀</span><i></i></span>
+            <span>SolarGrid <strong>IQ</strong></span>
+        </a>
+        <a class="nav-link" th:href="@{/admin/dashboard}">National Overview</a>
+        <span class="user-badge" th:text="${username}">username</span>
+        <form th:action="@{/logout}" method="post" class="logout-form">
+            <button class="logout-button" type="submit">Logout</button>
+        </form>
+    </div>
+</header>
+
+<main class="dashboard admin-dashboard">
+    <a class="cancel-link" th:href="@{/admin/dashboard}">← Back to national overview</a>
+    <section class="card site-detail-card">
+        <p class="eyebrow">READ-ONLY SITE INSPECTION</p>
+        <h1 th:text="${site.siteName}">Solar site</h1>
+        <dl class="site-detail-grid">
+            <div><dt>Owner</dt><dd th:text="${site.owner.username}"></dd></div>
+            <div><dt>State</dt><dd th:text="${site.state}"></dd></div>
+            <div><dt>Location</dt><dd th:text="${site.location}"></dd></div>
+            <div><dt>Installed capacity</dt><dd th:text="${#numbers.formatDecimal(site.capacityKw, 1, 1) + ' kWp'}"></dd></div>
+        </dl>
+    </section>
+
+    <section class="card admin-table-card">
+        <div class="admin-section-heading"><h2>Readings</h2></div>
+        <div class="table-wrap">
+            <table class="admin-table">
+                <thead><tr><th>Date</th><th>Time</th><th>Energy (kWh)</th><th>Irradiance (kWh/m²)</th><th>PR</th></tr></thead>
+                <tbody>
+                <tr th:each="reading : ${readings}">
+                    <td th:text="${reading.readingDate}"></td>
+                    <td th:text="${reading.readingTime == null ? '—' : #temporals.format(reading.readingTime, 'HH:mm')}"></td>
+                    <td th:text="${#numbers.formatDecimal(reading.energyKwh, 1, 1)}"></td>
+                    <td th:text="${#numbers.formatDecimal(reading.irradiance, 1, 1)}"></td>
+                    <td th:text="${#numbers.formatDecimal(reading.performanceRatio, 1, 1) + '%'}"></td>
+                </tr>
+                <tr th:if="${readings.isEmpty()}"><td colspan="5" class="table-empty">No readings recorded.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card admin-table-card">
+        <div class="admin-section-heading"><h2>Alerts</h2></div>
+        <div class="table-wrap">
+            <table class="admin-table">
+                <thead><tr><th>Date</th><th>Message</th><th>Status</th></tr></thead>
+                <tbody>
+                <tr th:each="alert : ${alerts}">
+                    <td th:text="${alert.readingDate}"></td>
+                    <td th:text="${alert.message}"></td>
+                    <td th:text="${alert.resolved ? 'Resolved' : 'Active'}"></td>
+                </tr>
+                <tr th:if="${alerts.isEmpty()}"><td colspan="3" class="table-empty">No alerts recorded.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

@@ -15,24 +15,62 @@
             <span>SolarGrid <strong>IQ</strong></span>
         </a>
 
-        <label class="site-switcher">
-            <span class="visually-hidden">Select solar site</span>
-            <select aria-label="Select solar site">
-                <option th:each="s : ${sites}" th:value="${s.id}" th:text="${s.siteName}"></option>
-            </select>
-        </label>
+        <form class="site-switcher-form" th:if="${!sites.isEmpty()}" th:action="@{/dashboard}" method="get">
+            <label class="site-switcher">
+                <span class="visually-hidden">Select solar site</span>
+                <select id="siteSelector" name="siteId" aria-label="Select solar site">
+                    <option value="all" th:if="${showPortfolioOption}" th:selected="${allSitesMode}">
+                        All Sites (Combined)
+                    </option>
+                    <option th:each="s : ${sites}" th:value="${s.id}"
+                            th:selected="${selectedSite != null and s.id == selectedSite.id}"
+                            th:text="${s.siteName}"></option>
+                </select>
+            </label>
+        </form>
+        <span class="site-empty" th:if="${sites.isEmpty()}">No sites yet</span>
 
         <nav class="main-nav" aria-label="Main navigation">
-            <a class="nav-link active" href="#top" aria-current="page">Dashboard</a>
-            <a class="nav-link" href="#analysis-section">Analysis</a>
+            <a class="nav-link active"
+               th:href="${allSitesMode ? '/dashboard?siteId=all' : selectedSite == null ? '/dashboard' : '/dashboard?siteId=' + selectedSite.id}"
+               aria-current="page">Dashboard</a>
+            <a class="nav-link"
+               th:href="${allSitesMode ? '/analysis?siteId=all' : selectedSite == null ? '/analysis' : '/analysis?siteId=' + selectedSite.id}">Analysis</a>
             <a class="nav-link" href="#alerts-section">Alerts</a>
         </nav>
 
-        <button class="add-site-button" type="button" data-modal-open="addSiteModal">+ Add Solar Site</button>
+        <span class="user-badge" th:text="${username}">username</span>
+        <form th:action="@{/logout}" method="post" class="logout-form">
+            <button class="logout-button" type="submit">Logout</button>
+        </form>
     </div>
 </header>
 
 <main class="dashboard" id="dashboard">
+    <section class="dashboard-toolbar" aria-label="Dashboard actions">
+        <div class="site-management-actions">
+            <button class="dashboard-add-site-button" type="button" data-modal-open="addSiteModal">+ Add Solar Site</button>
+            <a class="dashboard-edit-site-link" th:if="${!allSitesMode and selectedSite != null}"
+               th:href="@{'/sites/' + ${selectedSite.id} + '/edit'}">Edit Site</a>
+            <details class="manage-sites-dropdown" th:if="${allSitesMode and !sites.isEmpty()}">
+                <summary>Manage Sites</summary>
+                <div class="manage-sites-menu">
+                    <a th:each="s : ${sites}" th:href="@{'/sites/' + ${s.id} + '/edit'}"
+                       th:text="${s.siteName}">Site name</a>
+                </div>
+            </details>
+        </div>
+        <div class="snapshot-controls">
+            <span class="snapshot-cutoff" th:text="${'Showing data up to: ' + lastSyncCutoffDisplay}">
+                Showing data up to: 16:00 (12-12-2026)
+            </span>
+            <form th:action="@{/dashboard/fetch}" method="post">
+                <input type="hidden" name="siteId" th:value="${siteScope}" th:if="${siteScope != ''}">
+                <button class="fetch-button" type="submit">Fetch Data</button>
+            </form>
+        </div>
+    </section>
+
     <section class="kpi-grid" aria-label="Performance overview">
         <article class="card kpi-card">
             <div class="kpi-copy">
@@ -42,24 +80,29 @@
                     <span class="target-note below-target" th:if="${latestPr < 75.0}">Below 75% Target</span>
                     <span class="target-note above-target" th:if="${latestPr >= 75.0}">Above 75% Target</span>
                 </div>
-                <p class="kpi-caption" th:if="${readings.size() > 1 and latestPr < readings[1].performanceRatio}">
+                <p class="kpi-caption" th:if="${allSitesMode and latestReadingDate != null}">
+                    Capacity-weighted portfolio PR for <span th:text="${latestReadingDate}">date</span>
+                </p>
+                <p class="kpi-caption" th:if="${!allSitesMode and readings.size() > 1 and latestPr < readings[1].performanceRatio}">
                     <span aria-hidden="true">↓</span>
                     <span th:text="${#numbers.formatDecimal(readings[1].performanceRatio - latestPr, 1, 1) + '% from previous reading'}">0.0% from previous reading</span>
                 </p>
-                <p class="kpi-caption" th:if="${readings.size() > 1 and latestPr >= readings[1].performanceRatio}">
+                <p class="kpi-caption" th:if="${!allSitesMode and readings.size() > 1 and latestPr >= readings[1].performanceRatio}">
                     <span aria-hidden="true">↑</span>
                     <span th:text="${#numbers.formatDecimal(latestPr - readings[1].performanceRatio, 1, 1) + '% from previous reading'}">0.0% from previous reading</span>
                 </p>
-                <p class="kpi-caption" th:if="${readings.size() <= 1}">Most recent recorded reading</p>
+                <p class="kpi-caption" th:if="${!allSitesMode and readings.size() <= 1}">Most recent recorded reading</p>
             </div>
             <span class="icon-badge icon-blue" aria-hidden="true">☼</span>
         </article>
 
         <article class="card kpi-card">
             <div class="kpi-copy">
-                <h2>Total Energy Logged</h2>
-                <p class="kpi-value" th:text="${#numbers.formatDecimal(totalEnergy, 1, 1) + ' kWh'}">0.0 kWh</p>
-                <p class="kpi-caption" th:text="${'Across ' + readings.size() + ' logged readings'}">Across 0 logged readings</p>
+                <h2>Latest Day Energy</h2>
+                <p class="kpi-value" th:text="${#numbers.formatDecimal(latestDayEnergy, 1, 1) + ' kWh'}">0.0 kWh</p>
+                <p class="kpi-caption" th:text="${latestReadingDate == null ? 'No readings recorded' : 'Readings for ' + latestReadingDate}">
+                    Readings for latest recorded day
+                </p>
             </div>
             <span class="icon-badge icon-green" aria-hidden="true">ϟ</span>
         </article>
@@ -70,29 +113,18 @@
                 <p class="kpi-value alert-value" th:if="${!alerts.isEmpty()}"
                    th:text="${alerts.size() + ' Soiling Warning' + (alerts.size() == 1 ? '' : 's')}">1 Soiling Warning</p>
                 <p class="kpi-value optimal-value" th:if="${alerts.isEmpty()}">All Systems Optimal</p>
-                <p class="kpi-caption" th:if="${!alerts.isEmpty()}">Action Required</p>
-                <p class="kpi-caption" th:if="${alerts.isEmpty()}">No action required</p>
-                <details class="alert-actions" th:if="${!alerts.isEmpty()}">
-                    <summary>Review and resolve</summary>
-                    <div class="alert-list">
-                        <div class="alert-item" th:each="a : ${alerts}">
-                            <span class="alert-description" th:text="${a.readingDate + ' — ' + a.message}"></span>
-                            <form th:action="@{'/alerts/' + ${a.id} + '/resolve'}" method="post">
-                                <button class="resolve-button" type="submit">Mark Cleaned</button>
-                            </form>
-                        </div>
-                    </div>
-                </details>
+                <p class="kpi-caption" th:if="${!alerts.isEmpty()}">Manage below</p>
+                <p class="kpi-caption" th:if="${alerts.isEmpty()}">All panels optimal</p>
             </div>
             <span class="icon-badge icon-amber" aria-hidden="true">!</span>
         </article>
     </section>
 
-    <section class="insights-grid" aria-label="Performance analysis and daily reading">
+    <section class="insights-grid" aria-label="Performance analysis and active soiling alerts">
         <article class="card chart-card" id="trend">
             <div class="card-heading">
-                <h2>Performance Ratio Trend</h2>
-                <span class="chart-unit">Daily PR</span>
+                <h2 th:text="${allSitesMode ? 'Portfolio Latest Day Performance Ratio' : 'Latest Day Performance Ratio'}">Latest Day Performance Ratio</h2>
+                <span class="chart-unit">Intraday readings</span>
             </div>
             <div class="chart-wrap">
                 <canvas id="prChart" role="img" aria-label="Daily performance ratio trend with 75 percent target"
@@ -101,36 +133,50 @@
             </div>
         </article>
 
-        <article class="card form-card" id="settings">
-            <h2>Log Daily Generation Reading</h2>
-            <form th:action="@{/readings/save}" method="post" class="reading-form">
-                <div class="form-field">
-                    <label for="readingSite">Site</label>
-                    <select id="readingSite" name="siteId" required>
-                        <option th:each="s : ${sites}" th:value="${s.id}"
-                                th:text="${s.siteName + ' (' + s.capacityKw + ' kWp)'}"></option>
-                    </select>
+        <article class="card active-alerts-card">
+            <div class="active-alerts-heading">
+                <h2>Active Soiling Alerts</h2>
+                <span class="alert-count-badge" th:classappend="${alerts.isEmpty() ? ' alert-count-clear' : ''}"
+                      th:text="${alerts.isEmpty() ? 'All Clear' : alerts.size() + ' Pending'}">All Clear</span>
+            </div>
+            <div class="active-alerts-list" th:if="${!alerts.isEmpty()}">
+                <div class="active-alert-item" th:each="a : ${alerts}">
+                    <div class="active-alert-details">
+                        <span class="alert-site-badge" th:text="${a.solarSite.siteName}">Site</span>
+                        <span class="active-alert-time"
+                              th:text="${'First detected ' + a.readingDate}">First detected 12-12-2026</span>
+                        <span class="active-alert-message" th:if="${a.latestPr != null}"
+                              th:text="${'Current PR ' + #numbers.formatDecimal(a.latestPr, 1, 1) + '%'}">Current PR 68.0%</span>
+                        <span class="active-alert-message" th:if="${a.lowestPr != null}"
+                              th:text="${'Lowest PR ' + #numbers.formatDecimal(a.lowestPr, 1, 1) + '%'}">Lowest PR 58.2%</span>
+                        <span class="active-alert-message"
+                              th:text="${a.affectedReadingsCount + ' low readings'}">14 low readings</span>
+                        <span class="alert-cadence-badge"
+                              th:text="${a.solarSite.reminderCadence.displayName + ' reminders'}">Weekly reminders</span>
+                        <span class="active-alert-time" th:if="${a.nextReminderAt != null}"
+                              th:text="${'Next reminder due ' + #temporals.format(a.nextReminderAt, 'dd-MM-yyyy')}">
+                            Next reminder due 19-12-2026
+                        </span>
+                        <span class="active-alert-time"
+                              th:text="${a.reminderCount == 1 ? '1 reminder sent' : a.reminderCount + ' reminders sent'}">
+                            1 reminder sent
+                        </span>
+                    </div>
+                    <form th:action="@{'/alerts/' + ${a.id} + '/resolve'}" method="post">
+                        <input type="hidden" name="siteId" th:value="${siteScope}" th:if="${siteScope != ''}">
+                        <button class="resolve-button" type="submit">Mark Cleaned</button>
+                    </form>
                 </div>
-                <div class="form-field">
-                    <label for="readingDate">Date</label>
-                    <input id="readingDate" type="date" name="readingDate" th:value="${today}" required>
-                </div>
-                <div class="form-field">
-                    <label for="energyKwh">Energy Generated (kWh)</label>
-                    <input id="energyKwh" type="number" step="0.1" name="energyKwh" placeholder="e.g., 175.0" required>
-                </div>
-                <div class="form-field">
-                    <label for="irradiance">Solar Irradiance (kWh/m²)</label>
-                    <input id="irradiance" type="number" step="0.1" name="irradiance" placeholder="e.g., 5.0" required>
-                </div>
-                <button class="submit-button" type="submit">Calculate &amp; Save Reading</button>
-            </form>
+            </div>
+            <p class="active-alerts-empty" th:if="${alerts.isEmpty()}">
+                No active soiling warnings — all arrays operating above 75% PR target.
+            </p>
         </article>
     </section>
 
-    <section class="card readings-card" id="analysis-section" aria-labelledby="readingsTitle">
+    <section class="card readings-card" aria-labelledby="readingsTitle">
         <div class="readings-heading">
-            <h2 id="readingsTitle">Recent Readings</h2>
+            <h2 id="readingsTitle">Latest Readings</h2>
             <label class="search-box">
                 <span class="search-icon" aria-hidden="true"></span>
                 <span class="visually-hidden">Search readings</span>
@@ -142,6 +188,7 @@
                 <thead>
                 <tr>
                     <th scope="col">Date</th>
+                    <th scope="col">Time</th>
                     <th scope="col">Site</th>
                     <th scope="col">Energy (kWh)</th>
                     <th scope="col">Irradiance (kWh/m²)</th>
@@ -152,6 +199,7 @@
                 <tbody>
                 <tr th:each="r : ${readings}">
                     <td th:text="${r.readingDate}"></td>
+                    <td th:text="${r.readingTime == null ? '—' : #temporals.format(r.readingTime, 'HH:mm')}"></td>
                     <td th:text="${r.solarSite.siteName}"></td>
                     <td th:text="${#numbers.formatDecimal(r.energyKwh, 1, 1)}"></td>
                     <td th:text="${#numbers.formatDecimal(r.irradiance, 1, 1)}"></td>
@@ -187,6 +235,20 @@
             <div class="form-field">
                 <label for="location">Location</label>
                 <input id="location" type="text" name="location" placeholder="e.g., Hyderabad Block B" required>
+            </div>
+            <div class="form-field">
+                <label for="siteState">State</label>
+                <select id="siteState" name="state" required>
+                    <option value="" selected disabled>Select a state</option>
+                    <option th:each="state : ${states}" th:value="${state}" th:text="${state}"></option>
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="siteReminderCadence">Soiling alert reminders</label>
+                <select id="siteReminderCadence" name="reminderCadence" required>
+                    <option th:each="cadence : ${reminderCadences}" th:value="${cadence}"
+                            th:text="${cadence.displayName}">Weekly</option>
+                </select>
             </div>
         </div>
         <div class="modal-footer">

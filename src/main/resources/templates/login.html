@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In — SolarGrid IQ</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body class="auth-page">
+<main class="auth-card">
+    <a class="brand auth-brand" th:href="@{/login}">
+        <span class="brand-mark" aria-hidden="true"><span>☀</span><i></i></span>
+        <span>SolarGrid <strong>IQ</strong></span>
+    </a>
+    <h1>Sign in</h1>
+    <p class="auth-description">Access your solar performance dashboard.</p>
+
+    <p class="auth-message auth-success" th:if="${param.registered}">Account created. You can sign in now.</p>
+    <p class="auth-message auth-error" th:if="${param.error}">Invalid username or password.</p>
+    <p class="auth-message" th:if="${param.logout}">You have been signed out.</p>
+
+    <form th:action="@{/login}" method="post" class="auth-form">
+        <div class="form-field">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+        </div>
+        <div class="form-field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="submit-button" type="submit">Sign In</button>
+    </form>
+
+    <p class="auth-switch">New to SolarGrid IQ? <a th:href="@{/register}">Register / Create an Account</a></p>
+</main>
+</body>
+</html>

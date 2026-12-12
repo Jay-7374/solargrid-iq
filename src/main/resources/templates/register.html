@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account — SolarGrid IQ</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body class="auth-page">
+<main class="auth-card">
+    <a class="brand auth-brand" th:href="@{/login}">
+        <span class="brand-mark" aria-hidden="true"><span>☀</span><i></i></span>
+        <span>SolarGrid <strong>IQ</strong></span>
+    </a>
+    <h1>Create an Account</h1>
+    <p class="auth-description">Your solar sites and readings will be private to your account.</p>
+    <p class="auth-message auth-error" th:if="${registrationError}" th:text="${registrationError}"></p>
+
+    <form th:action="@{/register}" method="post" class="auth-form">
+        <div class="form-field">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" minlength="3" maxlength="64"
+                   pattern="[A-Za-z0-9._-]+" autocomplete="username" required
+                   th:value="${submittedUsername}">
+        </div>
+        <div class="form-field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" minlength="8"
+                   autocomplete="new-password" required>
+        </div>
+        <div class="form-field">
+            <label for="confirmPassword">Confirm password</label>
+            <input id="confirmPassword" name="confirmPassword" type="password" minlength="8"
+                   autocomplete="new-password" required>
+        </div>
+        <button class="submit-button" type="submit">Create Account</button>
+    </form>
+
+    <p class="auth-switch">Already registered? <a th:href="@{/login}">Sign in</a></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#132238">
+    <title>SolarGrid IQ — Historical Analysis</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body>
+<header class="topbar" id="top">
+    <div class="topbar-inner">
+        <a class="brand" th:href="@{/dashboard}" aria-label="SolarGrid IQ dashboard">
+            <span class="brand-mark" aria-hidden="true"><span>☀</span><i></i></span>
+            <span>SolarGrid <strong>IQ</strong></span>
+        </a>
+
+        <form class="site-switcher-form" th:if="${!sites.isEmpty()}" th:action="@{/analysis}" method="get">
+            <label class="site-switcher">
+                <span class="visually-hidden">Select solar site</span>
+                <select id="siteSelector" name="siteId" aria-label="Select solar site">
+                    <option value="all" th:if="${showPortfolioOption}" th:selected="${allSitesMode}">
+                        All Sites (Combined)
+                    </option>
+                    <option th:each="s : ${sites}" th:value="${s.id}"
+                            th:selected="${selectedSite != null and s.id == selectedSite.id}"
+                            th:text="${s.siteName}"></option>
+                </select>
+            </label>
+            <input type="hidden" name="period" th:value="${period}">
+            <input type="hidden" name="from" th:if="${from != null}" th:value="${from}">
+            <input type="hidden" name="to" th:if="${to != null}" th:value="${to}">
+        </form>
+        <span class="site-empty" th:if="${sites.isEmpty()}">No sites yet</span>
+
+        <nav class="main-nav" aria-label="Main navigation">
+            <a class="nav-link" th:href="${allSitesMode ? '/dashboard?siteId=all' : selectedSite == null ? '/dashboard' : '/dashboard?siteId=' + selectedSite.id}">Dashboard</a>
+            <a class="nav-link active" th:href="${allSitesMode ? '/analysis?siteId=all' : selectedSite == null ? '/analysis' : '/analysis?siteId=' + selectedSite.id}"
+               aria-current="page">Analysis</a>
+            <a class="nav-link" th:href="${allSitesMode ? '/dashboard?siteId=all#alerts-section' : selectedSite == null ? '/dashboard#alerts-section' : '/dashboard?siteId=' + selectedSite.id + '#alerts-section'}">Alerts</a>
+        </nav>
+
+        <span class="user-badge" th:text="${username}">username</span>
+        <form th:action="@{/logout}" method="post" class="logout-form">
+            <button class="logout-button" type="submit">Logout</button>
+        </form>
+    </div>
+</header>
+
+<main class="dashboard analysis-page">
+    <section class="analysis-heading">
+        <div>
+            <p class="analysis-eyebrow">Historical performance</p>
+            <h1 th:text="${allSitesMode ? 'All Sites Portfolio Analysis' : selectedSite == null ? 'Solar Site Analysis' : selectedSite.siteName + ' Analysis'}">Solar Site Analysis</h1>
+            <p class="analysis-subtitle" th:if="${allSitesMode}"
+               th:text="${portfolio.siteCount() + ' Sites • ' + #numbers.formatDecimal(portfolio.totalCapacityKw(), 1, 1) + ' kWp Total'}">
+                2 Sites • 25.0 kWp Total
+            </p>
+            <p class="analysis-subtitle" th:unless="${allSitesMode}">Compare generated energy with the clean-output baseline and track performance over time.</p>
+        </div>
+    </section>
+
+    <section class="card analysis-controls" aria-label="Analysis filters">
+        <nav class="period-tabs" aria-label="Select analysis timeframe">
+            <a th:each="option : ${periods}"
+               th:class="${option.parameterValue() == period ? 'period-tab active' : 'period-tab'}"
+               th:href="@{/analysis(siteId=${siteIdParam},period=${option.parameterValue()},from=${from},to=${to})}"
+               th:text="${#strings.capitalize(option.parameterValue())}">Monthly</a>
+        </nav>
+        <form class="date-filter" th:action="@{/analysis}" method="get">
+            <input type="hidden" name="siteId" th:if="${siteScope != ''}" th:value="${siteScope}">
+            <input type="hidden" name="period" th:value="${period}">
+            <label>
+                <span>From</span>
+                <input type="date" name="from" th:value="${from}">
+            </label>
+            <label>
+                <span>To</span>
+                <input type="date" name="to" th:value="${to}">
+            </label>
+            <button class="filter-button" type="submit">Apply dates</button>
+            <a class="clear-filter" th:if="${from != null or to != null}"
+               th:href="@{/analysis(siteId=${siteIdParam},period=${period})}">Clear</a>
+        </form>
+    </section>
+
+    <section class="analysis-kpis" aria-label="Selected period summary">
+        <article class="card analysis-kpi">
+            <p class="analysis-kpi-label">Generated vs. clean baseline</p>
+            <p class="analysis-kpi-value" th:text="${#numbers.formatDecimal(report.actualEnergyKwh(), 1, 1) + ' kWh'}">0.0 kWh</p>
+            <p class="analysis-kpi-note">
+                Ideal clean baseline:
+                <strong th:text="${#numbers.formatDecimal(report.expectedEnergyKwh(), 1, 1) + ' kWh'}">0.0 kWh</strong>
+            </p>
+        </article>
+        <article class="card analysis-kpi">
+            <p class="analysis-kpi-label">Estimated soiling energy loss</p>
+            <p class="analysis-kpi-value loss-value" th:text="${#numbers.formatDecimal(report.soilingLossKwh(), 1, 1) + ' kWh'}">0.0 kWh</p>
+            <p class="analysis-kpi-note">Difference from expected clean output</p>
+        </article>
+        <article class="card analysis-kpi">
+            <p class="analysis-kpi-label">Average performance ratio</p>
+            <p class="analysis-kpi-value" th:text="${#numbers.formatDecimal(report.averagePerformanceRatio(), 1, 1) + '%'}">0.0%</p>
+            <p class="analysis-kpi-note">
+                Best: <strong th:text="${report.bestPeriod()}">—</strong>
+                <span aria-hidden="true"> · </span>
+                Worst: <strong th:text="${report.worstPeriod()}">—</strong>
+            </p>
+        </article>
+        <article class="card analysis-kpi">
+            <p class="analysis-kpi-label">Low-PR events &amp; resolved cleanings</p>
+            <p class="analysis-kpi-value" th:text="${report.lowPrEvents() + ' / ' + report.resolvedCleaningCount()}">0 / 0</p>
+            <p class="analysis-kpi-note">
+                Soiling alerts:
+                <strong th:text="${report.alertCount()}">0</strong>
+            </p>
+        </article>
+    </section>
+
+    <section class="analysis-charts" aria-label="Energy and performance charts">
+        <article class="card analysis-chart-card">
+            <div class="card-heading">
+                <h2>Energy Generation vs. Expected Clean Output</h2>
+                <span class="chart-unit">kWh</span>
+            </div>
+            <div class="analysis-chart-wrap">
+                <canvas id="energyChart" role="img" aria-label="Actual energy compared with expected clean energy"
+                        th:data-labels="${#strings.listJoin(chartLabels, '|')}"
+                        th:data-actual="${#strings.listJoin(chartActual, '|')}"
+                        th:data-expected="${#strings.listJoin(chartExpected, '|')}"></canvas>
+            </div>
+        </article>
+        <article class="card analysis-chart-card">
+            <div class="card-heading">
+                <h2>Average Performance Ratio Trend</h2>
+                <span class="chart-unit">75% target</span>
+            </div>
+            <div class="analysis-chart-wrap">
+                <canvas id="analysisPrChart" role="img" aria-label="Average performance ratio with a 75 percent target line"
+                        th:data-labels="${#strings.listJoin(chartLabels, '|')}"
+                        th:data-prs="${#strings.listJoin(chartPrs, '|')}"></canvas>
+            </div>
+        </article>
+    </section>
+
+    <section class="card readings-card analysis-table-card" aria-labelledby="breakdownTitle">
+        <div class="readings-heading">
+            <div>
+                <h2 id="breakdownTitle">Period Breakdown</h2>
+                <p class="analysis-table-caption">Aggregated readings for the selected site and timeframe</p>
+            </div>
+            <a class="export-button" th:if="${selectedSite != null or allSitesMode}"
+               th:href="@{/analysis/export.csv(siteId=${siteScope},period=${period},from=${from},to=${to})}">Export CSV</a>
+            <button class="export-button disabled" type="button" th:if="${selectedSite == null and !allSitesMode}" disabled>Export CSV</button>
+        </div>
+        <div class="table-wrap">
+            <table class="analysis-table">
+                <thead>
+                <tr>
+                    <th scope="col">Period</th>
+                    <th scope="col">Readings</th>
+                    <th scope="col">Avg Irradiance (kWh/m²)</th>
+                    <th scope="col">Actual Energy (kWh)</th>
+                    <th scope="col">Avg PR (%)</th>
+                    <th scope="col">Status</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="row : ${report.periods()}">
+                    <td th:text="${row.label()}">2026-12</td>
+                    <td th:text="${row.readingCount()}">0</td>
+                    <td th:text="${#numbers.formatDecimal(row.averageIrradiance(), 1, 2)}">0.00</td>
+                    <td th:text="${#numbers.formatDecimal(row.actualEnergyKwh(), 1, 2)}">0.00</td>
+                    <td th:text="${#numbers.formatDecimal(row.averagePerformanceRatio(), 1, 1)}">0.0</td>
+                    <td>
+                        <span class="status-pill status-optimal" th:if="${row.averagePerformanceRatio() >= 75.0}">Optimal</span>
+                        <span class="status-pill status-low" th:if="${row.averagePerformanceRatio() < 75.0}">Soiling Detected</span>
+                    </td>
+                </tr>
+                <tr th:if="${report.periods().isEmpty()}">
+                    <td class="analysis-empty" colspan="6"
+                        th:text="${selectedSite == null and !allSitesMode ? 'Register a solar site to view historical analysis.' : 'No readings are available for this selection.'}">
+                        No readings are available for this selection.
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="card readings-card analysis-table-card" th:if="${allSitesMode}" aria-labelledby="siteComparisonTitle">
+        <div class="readings-heading">
+            <div>
+                <h2 id="siteComparisonTitle">Site-by-Site Comparison</h2>
+                <p class="analysis-table-caption">Energy and alerts by owned site for the selected date range</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="analysis-table">
+                <thead>
+                <tr>
+                    <th scope="col">Site</th>
+                    <th scope="col">State</th>
+                    <th scope="col">Capacity (kWp)</th>
+                    <th scope="col">Generated Energy (kWh)</th>
+                    <th scope="col">Ideal Baseline (kWh)</th>
+                    <th scope="col">Soiling Loss (kWh)</th>
+                    <th scope="col">Average PR (%)</th>
+                    <th scope="col">Active Alerts</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="site : ${portfolio.sites()}">
+                    <td><a th:href="@{/analysis(siteId=${site.siteId},period=${period},from=${from},to=${to})}"
+                           th:text="${site.siteName}">Site name</a></td>
+                    <td th:text="${site.state}">State</td>
+                    <td th:text="${#numbers.formatDecimal(site.capacityKw(), 1, 1)}">0.0</td>
+                    <td th:text="${#numbers.formatDecimal(site.actualEnergyKwh(), 1, 1)}">0.0</td>
+                    <td th:text="${#numbers.formatDecimal(site.expectedEnergyKwh(), 1, 1)}">0.0</td>
+                    <td th:text="${#numbers.formatDecimal(site.soilingLossKwh(), 1, 1)}">0.0</td>
+                    <td th:text="${#numbers.formatDecimal(site.averagePerformanceRatio(), 1, 1)}">0.0</td>
+                    <td th:text="${site.activeAlertCount()}">0</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script th:src="@{/js/dashboard.js}" defer></script>
+<script th:src="@{/js/analysis.js}" defer></script>
+</body>
+</html>

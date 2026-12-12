@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Solar Site — SolarGrid IQ</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body class="site-edit-page">
+<header class="topbar" id="top">
+    <div class="topbar-inner">
+        <a class="brand" th:href="@{/dashboard}">
+            <span class="brand-mark" aria-hidden="true"><span>☀</span><i></i></span>
+            <span>SolarGrid <strong>IQ</strong></span>
+        </a>
+        <span class="edit-page-label">Edit Solar Site</span>
+        <span class="user-badge" th:text="${username}">username</span>
+        <form th:action="@{/logout}" method="post" class="logout-form">
+            <button class="logout-button" type="submit">Logout</button>
+        </form>
+    </div>
+</header>
+<main class="auth-card site-edit-card">
+    <h1>Edit Solar Site</h1>
+    <form th:action="@{'/sites/' + ${site.id} + '/update'}" method="post" class="auth-form">
+        <div class="form-field">
+            <label for="siteName">Site Name</label>
+            <input id="siteName" name="siteName" type="text" maxlength="255" th:value="${site.siteName}" required>
+        </div>
+        <div class="form-field">
+            <label for="capacityKw">Installed Capacity (kWp)</label>
+            <input id="capacityKw" name="capacityKw" type="number" min="0.1" step="0.1"
+                   th:value="${site.capacityKw}" required>
+        </div>
+        <div class="form-field">
+            <label for="location">Location</label>
+            <input id="location" name="location" type="text" maxlength="255" th:value="${site.location}" required>
+        </div>
+        <div class="form-field">
+            <label for="state">State</label>
+            <select id="state" name="state" required>
+                <option th:each="state : ${states}" th:value="${state}" th:selected="${state == site.state}"
+                        th:text="${state}"></option>
+            </select>
+        </div>
+        <div class="form-field">
+            <label for="reminderCadence">Soiling alert reminders</label>
+            <select id="reminderCadence" name="reminderCadence" required>
+                <option th:each="cadence : ${reminderCadences}" th:value="${cadence}"
+                        th:selected="${cadence == site.reminderCadence}"
+                        th:text="${cadence.displayName}">Weekly</option>
+            </select>
+        </div>
+        <button class="submit-button" type="submit">Save Changes</button>
+        <a class="cancel-link" th:href="@{'/dashboard?siteId=' + ${site.id}}">Cancel</a>
+    </form>
+</main>
+</body>
+</html>

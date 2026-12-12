@@ -1,5 +1,12 @@
 const chartCanvas = document.getElementById("prChart");
 
+const siteSelector = document.getElementById("siteSelector");
+if (siteSelector) {
+    siteSelector.addEventListener("change", () => {
+        siteSelector.form.submit();
+    });
+}
+
 if (chartCanvas && window.Chart) {
     const dates = (chartCanvas.dataset.dates || "").split("|").filter(Boolean);
     const performanceRatios = (chartCanvas.dataset.prs || "")
@@ -28,7 +35,7 @@ if (chartCanvas && window.Chart) {
             labels: dates,
             datasets: [
                 {
-                    label: "Daily PR",
+                    label: "Latest-day PR",
                     data: performanceRatios,
                     borderColor: "#2563eb",
                     borderWidth: 2.5,
@@ -102,7 +109,7 @@ if (chartCanvas && window.Chart) {
                             return items.length ? items[0].label : "";
                         },
                         label(item) {
-                            return `Daily PR: ${Number(item.raw).toFixed(1)}%`;
+                            return `Latest-day PR: ${Number(item.raw).toFixed(1)}%`;
                         },
                         afterBody() {
                             return "Threshold: 75.0%";
