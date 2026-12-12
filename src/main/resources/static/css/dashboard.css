@@ -1965,3 +1965,160 @@ body.modal-open {
         max-height: 460px;
     }
 }
+
+.admin-nav {
+    margin-left: auto;
+}
+
+.admin-nav + .user-badge {
+    margin-left: 0;
+}
+
+.active-alert-actions,
+.maintenance-admin-actions,
+.user-admin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+}
+
+.active-alert-actions form,
+.maintenance-admin-actions form,
+.user-admin-actions form {
+    margin: 0;
+}
+
+.maintenance-request-button {
+    flex-shrink: 0;
+    padding: 6px 9px;
+    color: #1d4ed8;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.maintenance-request-button:hover {
+    background: #dbeafe;
+}
+
+.maintenance-status-badge,
+.protected-account-label {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.maintenance-pending {
+    color: #92400e;
+    background: #fff7ed;
+}
+
+.maintenance-accepted {
+    color: #1d4ed8;
+    background: #eff6ff;
+}
+
+.maintenance-working {
+    color: #6d28d9;
+    background: #f5f3ff;
+}
+
+.maintenance-resolved {
+    color: #15803d;
+    background: #f0fdf4;
+}
+
+.maintenance-queue-card .admin-table {
+    min-width: 980px;
+}
+
+.maintenance-admin-actions {
+    min-width: 170px;
+}
+
+.protected-account-label {
+    color: #475569;
+    background: #f1f5f9;
+}
+
+.delete-user-button {
+    color: #b91c1c;
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.delete-user-button:hover {
+    background: #fee2e2;
+}
+
+.restricted-page {
+    display: grid;
+    width: min(760px, calc(100% - 40px));
+    min-height: calc(100vh - 92px);
+    place-items: center;
+    margin: 0 auto;
+    padding: 36px 0;
+}
+
+.restricted-card {
+    width: 100%;
+    padding: clamp(24px, 5vw, 48px);
+    text-align: center;
+}
+
+.restricted-card h1 {
+    margin: 8px auto 14px;
+    color: #172033;
+    font-size: clamp(24px, 4vw, 34px);
+    letter-spacing: -0.04em;
+}
+
+.restricted-card p:not(.eyebrow) {
+    max-width: 580px;
+    margin: 12px auto 0;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+.restricted-icon {
+    display: grid;
+    width: 46px;
+    height: 46px;
+    place-items: center;
+    margin: 0 auto 18px;
+    color: #b45309;
+    background: #fff7ed;
+    border-radius: 50%;
+    font-size: 24px;
+    font-weight: 800;
+}
+
+@media (max-width: 920px) {
+    .admin-nav {
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 700px) {
+    .active-alert-actions {
+        width: 100%;
+    }
+
+    .active-alert-actions form,
+    .active-alert-actions button {
+        width: 100%;
+    }
+
+    .restricted-page {
+        width: min(100% - 28px, 560px);
+    }
+}

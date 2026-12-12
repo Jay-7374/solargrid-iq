@@ -13,14 +13,14 @@ public class AppUserPrincipal implements UserDetails {
     private final Long id;
     private final String username;
     private final String password;
-    private final boolean enabled;
+    private final boolean accountEnabled;
     private final UserRole role;
 
     public AppUserPrincipal(AppUser user) {
         id = user.getId();
         username = user.getUsername();
         password = user.getPassword();
-        enabled = user.isEnabled();
+        accountEnabled = user.isEnabled();
         role = user.getRole();
     }
 
@@ -30,6 +30,10 @@ public class AppUserPrincipal implements UserDetails {
 
     public UserRole getRole() {
         return role;
+    }
+
+    public boolean isAccountEnabled() {
+        return accountEnabled;
     }
 
     @Override
@@ -49,6 +53,6 @@ public class AppUserPrincipal implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return enabled;
+        return true;
     }
 }

@@ -161,10 +161,22 @@
                             1 reminder sent
                         </span>
                     </div>
-                    <form th:action="@{'/alerts/' + ${a.id} + '/resolve'}" method="post">
-                        <input type="hidden" name="siteId" th:value="${siteScope}" th:if="${siteScope != ''}">
-                        <button class="resolve-button" type="submit">Mark Cleaned</button>
-                    </form>
+                    <div class="active-alert-actions" th:if="${a.serviceStatus.name() == 'OPEN'}">
+                        <form th:action="@{'/alerts/' + ${a.id} + '/request-maintenance'}" method="post">
+                            <input type="hidden" name="siteId" th:value="${siteScope}" th:if="${siteScope != ''}">
+                            <button class="maintenance-request-button" type="submit">Request Maintenance</button>
+                        </form>
+                        <form th:action="@{'/alerts/' + ${a.id} + '/resolve'}" method="post">
+                            <input type="hidden" name="siteId" th:value="${siteScope}" th:if="${siteScope != ''}">
+                            <button class="resolve-button" type="submit">Mark Resolved</button>
+                        </form>
+                    </div>
+                    <span class="maintenance-status-badge"
+                          th:classappend="${' maintenance-' + #strings.toLowerCase(a.serviceStatus.name())}"
+                          th:if="${a.serviceStatus.name() != 'OPEN'}"
+                          th:text="${a.serviceStatus.name() == 'PENDING' ? 'Pending Vendor Review' : a.serviceStatus.name() == 'ACCEPTED' ? 'Request Accepted' : a.serviceStatus.name() == 'WORKING' ? 'Technician Working' : 'Resolved'}">
+                        Pending Vendor Review
+                    </span>
                 </div>
             </div>
             <p class="active-alerts-empty" th:if="${alerts.isEmpty()}">

@@ -15,8 +15,10 @@ import com.solargrid.solargrid_iq.dto.StateComparisonRow;
 import com.solargrid.solargrid_iq.model.*;
 import com.solargrid.solargrid_iq.repository.*;
 import com.solargrid.solargrid_iq.util.IndianStates;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -38,6 +40,7 @@ import java.util.TreeMap;
 public class SolarMonitoringService {
     private static final DateTimeFormatter READING_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
     private static final ZoneId REPORT_ZONE = ZoneId.of("Asia/Kolkata");
+    private static final ZoneId SERVICE_ZONE = ZoneId.of("Asia/Kolkata");
     private final SolarSiteRepository siteRepo;
     private final DailyReadingRepository readingRepo;
     private final AlertLogRepository alertRepo;
@@ -554,11 +557,85 @@ public class SolarMonitoringService {
         }
     }
 
+    @Transactional
     public Optional<AlertLog> resolveAlertForOwner(Long ownerId, Long alertId) {
         return alertRepo.findByIdAndSolarSite_Owner_Id(alertId, ownerId).map(alert -> {
+            if (alert.isResolved() || alert.getServiceStatus() != MaintenanceServiceStatus.OPEN) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Only an open alert can be self-resolved.");
+            }
             alert.setResolved(true);
+            alert.setServiceStatus(MaintenanceServiceStatus.RESOLVED);
+            alert.setResolvedAt(LocalDateTime.now(SERVICE_ZONE));
+            alert.setResolvedBy(AlertResolvedBy.USER);
             return alertRepo.save(alert);
         });
+    }
+
+    @Transactional
+    public Optional<AlertLog> requestMaintenanceForOwner(Long ownerId, Long alertId) {
+        return alertRepo.findByIdAndSolarSite_Owner_Id(alertId, ownerId).map(alert -> {
+            if (alert.isResolved() || alert.getServiceStatus() != MaintenanceServiceStatus.OPEN) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "This alert is already in a service workflow.");
+            }
+            alert.setServiceStatus(MaintenanceServiceStatus.PENDING);
+            alert.setRequestedAt(LocalDateTime.now(SERVICE_ZONE));
+            return alertRepo.save(alert);
+        });
+    }
+
+    @Transactional
+    public AlertLog acceptMaintenanceRequest(Long alertId) {
+        AlertLog alert = findUnresolvedAlert(alertId);
+        requireStatus(alert, MaintenanceServiceStatus.PENDING);
+        alert.setServiceStatus(MaintenanceServiceStatus.ACCEPTED);
+        alert.setAcceptedAt(LocalDateTime.now(SERVICE_ZONE));
+        return alertRepo.save(alert);
+    }
+
+    @Transactional
+    public AlertLog markMaintenanceWorking(Long alertId) {
+        AlertLog alert = findUnresolvedAlert(alertId);
+        if (alert.getServiceStatus() != MaintenanceServiceStatus.PENDING
+                && alert.getServiceStatus() != MaintenanceServiceStatus.ACCEPTED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only pending or accepted requests can be marked working.");
+        }
+        alert.setServiceStatus(MaintenanceServiceStatus.WORKING);
+        alert.setWorkingAt(LocalDateTime.now(SERVICE_ZONE));
+        return alertRepo.save(alert);
+    }
+
+    @Transactional
+    public AlertLog resolveAlertForAdmin(Long alertId) {
+        AlertLog alert = findUnresolvedAlert(alertId);
+        alert.setResolved(true);
+        alert.setServiceStatus(MaintenanceServiceStatus.RESOLVED);
+        alert.setResolvedAt(LocalDateTime.now(SERVICE_ZONE));
+        alert.setResolvedBy(AlertResolvedBy.ADMIN);
+        return alertRepo.save(alert);
+    }
+
+    private AlertLog findUnresolvedAlert(Long alertId) {
+        AlertLog alert = alertRepo.findById(alertId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (alert.isResolved()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This alert is already resolved.");
+        }
+        return alert;
+    }
+
+    private void requireStatus(AlertLog alert, MaintenanceServiceStatus expected) {
+        if (alert.getServiceStatus() != expected) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The maintenance request is not in the expected state.");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<AlertLog> getMaintenanceQueue() {
+        return alertRepo.findByResolvedFalseAndServiceStatusInOrderByRequestedAtAscIdAsc(
+                List.of(
+                        MaintenanceServiceStatus.PENDING,
+                        MaintenanceServiceStatus.ACCEPTED,
+                        MaintenanceServiceStatus.WORKING));
     }
 
     public AdminDashboardData getAdminDashboard(String stateFilter) {

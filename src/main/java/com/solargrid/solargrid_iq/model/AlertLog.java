@@ -30,6 +30,20 @@ public class AlertLog {
     private LocalDateTime lastReminderAt;
     @Column(name = "reminder_count")
     private Integer reminderCount = 1;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "service_status", nullable = false, length = 16, columnDefinition = "varchar(16) default 'OPEN'")
+    private MaintenanceServiceStatus serviceStatus = MaintenanceServiceStatus.OPEN;
+    @Column(name = "requested_at")
+    private LocalDateTime requestedAt;
+    @Column(name = "accepted_at")
+    private LocalDateTime acceptedAt;
+    @Column(name = "working_at")
+    private LocalDateTime workingAt;
+    @Column(name = "resolved_at")
+    private LocalDateTime resolvedAt;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "resolved_by", length = 16)
+    private AlertResolvedBy resolvedBy;
 
     public AlertLog() {
     }
@@ -140,6 +154,61 @@ public class AlertLog {
 
     public void setResolved(boolean resolved) {
         this.resolved = resolved;
+        if (resolved) {
+            serviceStatus = MaintenanceServiceStatus.RESOLVED;
+        } else if (serviceStatus == null || serviceStatus == MaintenanceServiceStatus.RESOLVED) {
+            serviceStatus = MaintenanceServiceStatus.OPEN;
+        }
+    }
+
+    public MaintenanceServiceStatus getServiceStatus() {
+        return serviceStatus == null
+                ? (resolved ? MaintenanceServiceStatus.RESOLVED : MaintenanceServiceStatus.OPEN)
+                : serviceStatus;
+    }
+
+    public void setServiceStatus(MaintenanceServiceStatus serviceStatus) {
+        this.serviceStatus = serviceStatus;
+    }
+
+    public LocalDateTime getRequestedAt() {
+        return requestedAt;
+    }
+
+    public void setRequestedAt(LocalDateTime requestedAt) {
+        this.requestedAt = requestedAt;
+    }
+
+    public LocalDateTime getAcceptedAt() {
+        return acceptedAt;
+    }
+
+    public void setAcceptedAt(LocalDateTime acceptedAt) {
+        this.acceptedAt = acceptedAt;
+    }
+
+    public LocalDateTime getWorkingAt() {
+        return workingAt;
+    }
+
+    public void setWorkingAt(LocalDateTime workingAt) {
+        this.workingAt = workingAt;
+    }
+
+    public LocalDateTime getResolvedAt() {
+        return resolvedAt;
+    }
+
+    public void setResolvedAt(LocalDateTime resolvedAt) {
+        this.resolvedAt = resolvedAt;
+    }
+
+    public AlertResolvedBy getResolvedBy() {
+        return resolvedBy;
+    }
+
+    public void setResolvedBy(AlertResolvedBy resolvedBy) {
+        this.resolvedBy = resolvedBy;
     }
 
     @PrePersist
@@ -152,6 +221,9 @@ public class AlertLog {
         }
         if (reminderCount == null) {
             reminderCount = 1;
+        }
+        if (serviceStatus == null) {
+            serviceStatus = resolved ? MaintenanceServiceStatus.RESOLVED : MaintenanceServiceStatus.OPEN;
         }
     }
 }

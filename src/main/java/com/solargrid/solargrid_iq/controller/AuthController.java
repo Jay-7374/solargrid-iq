@@ -2,6 +2,8 @@ package com.solargrid.solargrid_iq.controller;
 
 import com.solargrid.solargrid_iq.service.AccountService;
 import com.solargrid.solargrid_iq.service.AccountService.UsernameAlreadyExistsException;
+import com.solargrid.solargrid_iq.security.AppUserPrincipal;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +21,14 @@ public class AuthController {
     @GetMapping("/login")
     public String login() {
         return "login";
+    }
+
+    @GetMapping("/restricted")
+    public String restricted(
+            @AuthenticationPrincipal AppUserPrincipal principal,
+            Model model) {
+        model.addAttribute("username", principal.getUsername());
+        return "restricted";
     }
 
     @GetMapping("/register")

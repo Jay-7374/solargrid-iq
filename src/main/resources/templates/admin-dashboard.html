@@ -14,6 +14,10 @@
             <span>SolarGrid <strong>IQ</strong></span>
         </a>
         <span class="admin-label">National Oversight</span>
+        <nav class="main-nav admin-nav" aria-label="Admin navigation">
+            <a class="nav-link active" th:href="@{/admin/dashboard}" aria-current="page">Overview</a>
+            <a class="nav-link" th:href="@{/admin/users}">Users</a>
+        </nav>
         <span class="user-badge" th:text="${username}">username</span>
         <form th:action="@{/logout}" method="post" class="logout-form">
             <button class="logout-button" type="submit">Logout</button>
@@ -77,6 +81,69 @@
             <p th:text="${comparison.activeAlertsCount}">0</p>
             <span>Unresolved incidents</span>
         </article>
+    </section>
+
+    <section class="card admin-table-card maintenance-queue-card">
+        <div class="admin-section-heading">
+            <div>
+                <h2>Vendor Maintenance Requests</h2>
+                <p>Review and manage active service requests from site owners.</p>
+            </div>
+            <span class="alert-count-badge"
+                  th:text="${maintenanceRequests.size() + ' Active'}">0 Active</span>
+        </div>
+        <p class="auth-message auth-success" th:if="${maintenanceMessage}" th:text="${maintenanceMessage}"></p>
+        <div class="table-wrap">
+            <table class="admin-table">
+                <thead>
+                <tr>
+                    <th scope="col">Site</th>
+                    <th scope="col">Owner</th>
+                    <th scope="col">State</th>
+                    <th scope="col">Capacity (kWp)</th>
+                    <th scope="col">Current PR</th>
+                    <th scope="col">Lowest PR</th>
+                    <th scope="col">Requested</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="alert : ${maintenanceRequests}">
+                    <td th:text="${alert.solarSite.siteName}">Site</td>
+                    <td th:text="${alert.solarSite.owner.username}">Owner</td>
+                    <td th:text="${alert.solarSite.state}">State</td>
+                    <td th:text="${#numbers.formatDecimal(alert.solarSite.capacityKw, 1, 1)}">0.0</td>
+                    <td th:text="${alert.latestPr == null ? '—' : #numbers.formatDecimal(alert.latestPr, 1, 1) + '%'}">—</td>
+                    <td th:text="${alert.lowestPr == null ? '—' : #numbers.formatDecimal(alert.lowestPr, 1, 1) + '%'}">—</td>
+                    <td th:text="${alert.requestedAt == null ? '—' : #temporals.format(alert.requestedAt, 'dd-MM-yyyy HH:mm')}">—</td>
+                    <td>
+                        <span class="maintenance-status-badge"
+                              th:classappend="${' maintenance-' + #strings.toLowerCase(alert.serviceStatus.name())}"
+                              th:text="${alert.serviceStatus.name()}">PENDING</span>
+                    </td>
+                    <td>
+                        <div class="maintenance-admin-actions">
+                            <form th:if="${alert.serviceStatus.name() == 'PENDING'}"
+                                  th:action="@{'/admin/alerts/' + ${alert.id} + '/accept'}" method="post">
+                                <button class="maintenance-request-button" type="submit">Accept</button>
+                            </form>
+                            <form th:if="${alert.serviceStatus.name() == 'PENDING' or alert.serviceStatus.name() == 'ACCEPTED'}"
+                                  th:action="@{'/admin/alerts/' + ${alert.id} + '/working'}" method="post">
+                                <button class="maintenance-request-button" type="submit">Mark Working</button>
+                            </form>
+                            <form th:action="@{'/admin/alerts/' + ${alert.id} + '/resolve'}" method="post">
+                                <button class="resolve-button" type="submit">Resolve</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${maintenanceRequests.isEmpty()}">
+                    <td colspan="9" class="table-empty">There are no vendor maintenance requests.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
     </section>
 
     <section class="admin-chart-grid" aria-label="State comparison charts">

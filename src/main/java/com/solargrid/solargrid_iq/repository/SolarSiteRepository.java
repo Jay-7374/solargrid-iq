@@ -12,4 +12,8 @@ public interface SolarSiteRepository extends JpaRepository<SolarSite, Long> {
     List<SolarSite> findAllByStateOrderBySiteNameAsc(String state);
 
     Optional<SolarSite> findByIdAndOwner_Id(Long id, Long ownerId);
+
+    long countByOwner_Id(Long ownerId);
+
+    long deleteAllByOwner_Id(Long ownerId);
 }

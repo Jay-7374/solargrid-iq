@@ -16,12 +16,12 @@ public class SecurityConfig {
     SecurityFilterChain applicationSecurity(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/", "/login", "/register", "/css/**", "/js/**", "/favicon.ico",
+                        .requestMatchers("/", "/login", "/register", "/restricted", "/css/**", "/js/**", "/favicon.ico",
                                 "/api/telemetry", "/error")
                         .permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/dashboard", "/dashboard/**", "/analysis", "/analysis/**",
-                                "/readings/**", "/sites/**", "/alerts/**")
+                                "/readings/**", "/sites/**", "/alerts/**", "/snapshot/**")
                         .hasRole("USER")
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/telemetry"))
@@ -46,7 +46,9 @@ public class SecurityConfig {
         return (request, response, authentication) -> {
             boolean admin = authentication.getAuthorities().stream()
                     .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
-            response.sendRedirect(admin ? "/admin/dashboard" : "/dashboard");
+            boolean enabled = !(authentication.getPrincipal() instanceof AppUserPrincipal principal)
+                    || principal.isAccountEnabled();
+            response.sendRedirect(admin ? "/admin/dashboard" : enabled ? "/dashboard" : "/restricted");
         };
     }
 

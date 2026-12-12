@@ -5,6 +5,7 @@ import com.solargrid.solargrid_iq.dto.AdminComparisonPeriod;
 import com.solargrid.solargrid_iq.dto.AdminStateComparisonReport;
 import com.solargrid.solargrid_iq.dto.StateComparisonRow;
 import com.solargrid.solargrid_iq.model.SolarSite;
+import com.solargrid.solargrid_iq.service.AdminUserManagementService;
 import com.solargrid.solargrid_iq.service.SolarMonitoringService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -18,6 +19,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
@@ -28,9 +31,13 @@ import java.util.Locale;
 public class AdminController {
     private static final String CSV_CONTENT_TYPE = "text/csv; charset=UTF-8";
     private final SolarMonitoringService monitoringService;
+    private final AdminUserManagementService userManagementService;
 
-    public AdminController(SolarMonitoringService monitoringService) {
+    public AdminController(
+            SolarMonitoringService monitoringService,
+            AdminUserManagementService userManagementService) {
         this.monitoringService = monitoringService;
+        this.userManagementService = userManagementService;
     }
 
     @GetMapping("/admin/dashboard")
@@ -53,7 +60,58 @@ public class AdminController {
         model.addAttribute("from", from == null ? "" : from.toString());
         model.addAttribute("to", to == null ? "" : to.toString());
         model.addAttribute("username", authentication.getName());
+        model.addAttribute("maintenanceRequests", monitoringService.getMaintenanceQueue());
         return "admin-dashboard";
+    }
+
+    @GetMapping("/admin/users")
+    public String users(Authentication authentication, Model model) {
+        model.addAttribute("username", authentication.getName());
+        model.addAttribute("users", userManagementService.listUsers(authentication.getName()));
+        return "admin-users";
+    }
+
+    @PostMapping("/admin/users/{id}/toggle-status")
+    public String toggleUserStatus(
+            @PathVariable Long id,
+            Authentication authentication,
+            RedirectAttributes redirectAttributes) {
+        boolean enabled = userManagementService.toggleEnabled(id, authentication.getName());
+        redirectAttributes.addFlashAttribute(
+                "userManagementMessage",
+                enabled ? "Account access has been enabled." : "Account access has been disabled.");
+        return "redirect:/admin/users";
+    }
+
+    @PostMapping("/admin/users/{id}/delete")
+    public String deleteUser(
+            @PathVariable Long id,
+            Authentication authentication,
+            RedirectAttributes redirectAttributes) {
+        userManagementService.deleteUser(id, authentication.getName());
+        redirectAttributes.addFlashAttribute("userManagementMessage", "User and associated site data were deleted.");
+        return "redirect:/admin/users";
+    }
+
+    @PostMapping("/admin/alerts/{id}/accept")
+    public String acceptMaintenanceRequest(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        monitoringService.acceptMaintenanceRequest(id);
+        redirectAttributes.addFlashAttribute("maintenanceMessage", "Maintenance request accepted.");
+        return "redirect:/admin/dashboard";
+    }
+
+    @PostMapping("/admin/alerts/{id}/working")
+    public String markMaintenanceWorking(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        monitoringService.markMaintenanceWorking(id);
+        redirectAttributes.addFlashAttribute("maintenanceMessage", "Technician work has been started.");
+        return "redirect:/admin/dashboard";
+    }
+
+    @PostMapping("/admin/alerts/{id}/resolve")
+    public String resolveMaintenanceRequest(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        monitoringService.resolveAlertForAdmin(id);
+        redirectAttributes.addFlashAttribute("maintenanceMessage", "Maintenance request has been resolved.");
+        return "redirect:/admin/dashboard";
     }
 
     @GetMapping(value = "/admin/dashboard/export", produces = "text/csv")

@@ -72,6 +72,7 @@ public class StartupDataInitializer implements ApplicationRunner {
         enforceSiteOwnershipConstraints();
         backfillReminderCadences();
         migrateLegacyAlertFields();
+        migrateServiceStatuses();
         deduplicateOpenAlerts();
 
         if (siteRepository.count() == 0) {
@@ -137,6 +138,20 @@ public class StartupDataInitializer implements ApplicationRunner {
         jdbcTemplate.update(
                 "UPDATE alert_log SET last_reminder_at = COALESCE(recorded_at, TIMESTAMP(reading_date)) "
                         + "WHERE last_reminder_at IS NULL AND (recorded_at IS NOT NULL OR reading_date IS NOT NULL)");
+    }
+
+    private void migrateServiceStatuses() {
+        jdbcTemplate.update(
+                "UPDATE alert_log SET service_status = CASE "
+                        + "WHEN resolved = true THEN 'RESOLVED' ELSE 'OPEN' END "
+                        + "WHERE service_status IS NULL OR TRIM(service_status) = ''");
+        jdbcTemplate.update(
+                "UPDATE alert_log SET service_status = 'RESOLVED' "
+                        + "WHERE resolved = true AND service_status <> 'RESOLVED'");
+        jdbcTemplate.update(
+                "UPDATE alert_log SET resolved_at = COALESCE(recorded_at, TIMESTAMP(reading_date)) "
+                        + "WHERE resolved = true AND resolved_at IS NULL "
+                        + "AND (recorded_at IS NOT NULL OR reading_date IS NOT NULL)");
     }
 
     private void deduplicateOpenAlerts() {
@@ -209,6 +224,15 @@ public class StartupDataInitializer implements ApplicationRunner {
                     continue;
                 }
                 duplicate.setResolved(true);
+                duplicate.setServiceStatus(com.solargrid.solargrid_iq.model.MaintenanceServiceStatus.RESOLVED);
+                if (duplicate.getResolvedAt() == null) {
+                    LocalDateTime duplicateClosedAt = duplicate.getRecordedAt() != null
+                            ? duplicate.getRecordedAt()
+                            : duplicate.getReadingDate() == null
+                                    ? null
+                                    : duplicate.getReadingDate().atStartOfDay();
+                    duplicate.setResolvedAt(duplicateClosedAt);
+                }
                 duplicate.setMessage((duplicate.getMessage() == null ? "" : duplicate.getMessage())
                         + " (merged into active alert #" + canonical.getId() + " during startup migration)");
                 alertRepository.save(duplicate);

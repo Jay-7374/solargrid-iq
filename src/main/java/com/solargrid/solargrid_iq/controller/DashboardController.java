@@ -381,6 +381,25 @@ public class DashboardController {
         return redirectUrl;
     }
 
+    @PostMapping("/alerts/{id}/request-maintenance")
+    public String requestMaintenance(
+            @AuthenticationPrincipal AppUserPrincipal principal,
+            @PathVariable Long id,
+            @RequestParam(required = false) String siteId) {
+        String redirectUrl;
+        if ("all".equalsIgnoreCase(siteId)) {
+            redirectUrl = "redirect:/dashboard?siteId=all";
+        } else if (siteId == null || siteId.isBlank()) {
+            redirectUrl = "redirect:/dashboard";
+        } else {
+            SolarSite ownedSite = findOwnedSite(principal.getId(), siteId);
+            redirectUrl = "redirect:/dashboard?siteId=" + ownedSite.getId();
+        }
+        monitoringService.requestMaintenanceForOwner(principal.getId(), id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return redirectUrl;
+    }
+
     @PostMapping("/api/telemetry")
     @ResponseBody
     public ResponseEntity<?> receiveTelemetry(@RequestBody TelemetryRequest payload) {

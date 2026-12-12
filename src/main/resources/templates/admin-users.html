@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management — SolarGrid IQ</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" th:href="@{/admin/dashboard}">
+            <span class="brand-mark" aria-hidden="true"><span>☀</span><i></i></span>
+            <span>SolarGrid <strong>IQ</strong></span>
+        </a>
+        <span class="admin-label">Administration</span>
+        <nav class="main-nav admin-nav" aria-label="Admin navigation">
+            <a class="nav-link" th:href="@{/admin/dashboard}">Overview</a>
+            <a class="nav-link active" th:href="@{/admin/users}" aria-current="page">Users</a>
+        </nav>
+        <span class="user-badge" th:text="${username}">username</span>
+        <form th:action="@{/logout}" method="post" class="logout-form">
+            <button class="logout-button" type="submit">Logout</button>
+        </form>
+    </div>
+</header>
+
+<main class="dashboard admin-dashboard">
+    <section class="admin-heading">
+        <div>
+            <p class="eyebrow">ACCOUNT CONTROLS</p>
+            <h1>User Management</h1>
+            <p>Manage subscriber access and review associated portfolio activity.</p>
+        </div>
+    </section>
+
+    <p class="auth-message auth-success" th:if="${userManagementMessage}" th:text="${userManagementMessage}"></p>
+
+    <section class="card admin-table-card">
+        <div class="table-wrap">
+            <table class="admin-table">
+                <thead>
+                <tr>
+                    <th scope="col">Username</th>
+                    <th scope="col">Email / Display details</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Account Status</th>
+                    <th scope="col">Registered Sites</th>
+                    <th scope="col">Open Alerts</th>
+                    <th scope="col">Created</th>
+                    <th scope="col">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="user : ${users}">
+                    <td th:text="${user.username}">username</td>
+                    <td>—</td>
+                    <td th:text="${user.role}">USER</td>
+                    <td>
+                        <span class="maintenance-status-badge"
+                              th:classappend="${user.enabled ? ' maintenance-accepted' : ' maintenance-resolved'}"
+                              th:text="${user.enabled ? 'Active' : 'Disabled'}">Active</span>
+                    </td>
+                    <td th:text="${user.registeredSitesCount}">0</td>
+                    <td th:text="${user.activeAlertsCount}">0</td>
+                    <td th:text="${user.createdAt == null ? '—' : #temporals.format(user.createdAt, 'dd-MM-yyyy')}">—</td>
+                    <td>
+                        <span class="protected-account-label" th:if="${user.protectedAccount}">Protected</span>
+                        <div class="user-admin-actions" th:unless="${user.protectedAccount}">
+                            <form th:action="@{'/admin/users/' + ${user.id} + '/toggle-status'}" method="post">
+                                <button class="maintenance-request-button" type="submit"
+                                        th:text="${user.enabled ? 'Disable' : 'Enable'}">Disable</button>
+                            </form>
+                            <form th:action="@{'/admin/users/' + ${user.id} + '/delete'}" method="post"
+                                  onsubmit="return confirm('Permanently delete this user and all associated sites, readings, and alerts?');">
+                                <button class="resolve-button delete-user-button" type="submit">Delete User</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${users.isEmpty()}">
+                    <td colspan="8" class="table-empty">No registered user accounts were found.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

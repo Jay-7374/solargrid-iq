@@ -2,7 +2,9 @@ package com.solargrid.solargrid_iq;
 
 import com.solargrid.solargrid_iq.model.AppUser;
 import com.solargrid.solargrid_iq.model.AlertLog;
+import com.solargrid.solargrid_iq.model.AlertResolvedBy;
 import com.solargrid.solargrid_iq.model.DailyReading;
+import com.solargrid.solargrid_iq.model.MaintenanceServiceStatus;
 import com.solargrid.solargrid_iq.model.ReminderCadence;
 import com.solargrid.solargrid_iq.model.SolarSite;
 import com.solargrid.solargrid_iq.model.SystemSyncState;
@@ -40,6 +42,7 @@ import java.nio.file.Path;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -221,7 +224,8 @@ class MultiTenancySecurityTest {
         assertTrue(singleSiteHtml.contains("Lowest PR 58.2%"));
         assertTrue(singleSiteHtml.contains("14 low readings"));
         assertTrue(singleSiteHtml.contains("1 reminder sent"));
-        assertTrue(singleSiteHtml.contains("Mark Cleaned"));
+        assertTrue(singleSiteHtml.contains("Request Maintenance"));
+        assertTrue(singleSiteHtml.contains("Mark Resolved"));
         assertTrue(singleSiteHtml.contains("href=\"/sites/" + firstSite.getId() + "/edit\">Edit Site</a>"));
         assertTrue(!singleSiteHtml.contains("Log Daily Generation Reading"));
         assertTrue(!singleSiteHtml.contains("Review and resolve"));
@@ -824,6 +828,194 @@ class MultiTenancySecurityTest {
         assertTrue(!dashboardJs.contains("setInterval("));
         assertTrue(!dashboardJs.contains("new WebSocket("));
         assertTrue(!dashboardJs.contains("new EventSource("));
+    }
+
+    @Test
+    @Transactional
+    void ownerAndAdminCanProgressMaintenanceTicketAndOwnerCanSelfResolve() throws Exception {
+        AppUser owner = userRepository.findByUsernameIgnoreCase("demo_user").orElseThrow();
+        SolarSite site = createTestSite(owner, "Maintenance workflow " + UUID.randomUUID(), 18.0);
+        LocalDateTime detectedAt = snapshotService.getLastSyncCutoff().minusMinutes(2);
+        AlertLog ticket = new AlertLog(site, detectedAt.toLocalDate(), "Low performance warning");
+        ticket.setRecordedAt(detectedAt);
+        ticket.setLatestPr(68.0);
+        ticket.setLowestPr(64.0);
+        Long ticketId = alertRepository.save(ticket).getId();
+
+        var userLogin = mockMvc.perform(formLogin("/login").user("demo_user").password("user123"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard"))
+                .andReturn();
+        MockHttpSession userSession = (MockHttpSession) userLogin.getRequest().getSession(false);
+
+        mockMvc.perform(post("/alerts/" + ticketId + "/request-maintenance")
+                        .session(userSession)
+                        .param("siteId", site.getId().toString())
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard?siteId=" + site.getId()));
+        AlertLog requested = alertRepository.findById(ticketId).orElseThrow();
+        assertEquals(MaintenanceServiceStatus.PENDING, requested.getServiceStatus());
+        assertTrue(requested.getRequestedAt() != null);
+        mockMvc.perform(get("/dashboard").param("siteId", site.getId().toString()).session(userSession))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Pending Vendor Review")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Request Maintenance"))));
+
+        mockMvc.perform(get("/admin/dashboard").with(user(adminUsername).roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Vendor Maintenance Requests")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(site.getSiteName())))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Accept")));
+
+        LocalDateTime ingestionAt = snapshotService.getLastSyncCutoff().plusMinutes(1);
+        readingRepository.save(recordedReading(site, ingestionAt, 62.0));
+        snapshotService.fetchData(ingestionAt.plusMinutes(1));
+        AlertLog updated = alertRepository.findById(ticketId).orElseThrow();
+        assertEquals(MaintenanceServiceStatus.PENDING, updated.getServiceStatus());
+        assertEquals(2, updated.getAffectedReadingsCount());
+        assertEquals(62.0, updated.getLatestPr(), 0.001);
+        assertEquals(62.0, updated.getLowestPr(), 0.001);
+
+        mockMvc.perform(post("/admin/alerts/" + ticketId + "/accept")
+                        .with(user(adminUsername).roles("ADMIN"))
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().is3xxRedirection());
+        AlertLog accepted = alertRepository.findById(ticketId).orElseThrow();
+        assertEquals(MaintenanceServiceStatus.ACCEPTED, accepted.getServiceStatus());
+        assertTrue(accepted.getAcceptedAt() != null);
+
+        mockMvc.perform(post("/admin/alerts/" + ticketId + "/working")
+                        .with(user(adminUsername).roles("ADMIN"))
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().is3xxRedirection());
+        AlertLog working = alertRepository.findById(ticketId).orElseThrow();
+        assertEquals(MaintenanceServiceStatus.WORKING, working.getServiceStatus());
+        assertTrue(working.getWorkingAt() != null);
+
+        mockMvc.perform(post("/admin/alerts/" + ticketId + "/resolve")
+                        .with(user(adminUsername).roles("ADMIN"))
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().is3xxRedirection());
+        AlertLog resolved = alertRepository.findById(ticketId).orElseThrow();
+        assertTrue(resolved.isResolved());
+        assertEquals(MaintenanceServiceStatus.RESOLVED, resolved.getServiceStatus());
+        assertEquals(AlertResolvedBy.ADMIN, resolved.getResolvedBy());
+        assertTrue(resolved.getResolvedAt() != null);
+
+        SolarSite selfResolveSite = createTestSite(owner, "Self resolve " + UUID.randomUUID(), 9.0);
+        AlertLog selfResolve = new AlertLog(selfResolveSite, detectedAt.toLocalDate(), "Low PR");
+        selfResolve.setRecordedAt(detectedAt);
+        Long selfResolveId = alertRepository.save(selfResolve).getId();
+        mockMvc.perform(post("/alerts/" + selfResolveId + "/resolve")
+                        .session(userSession)
+                        .param("siteId", selfResolveSite.getId().toString())
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().is3xxRedirection());
+        AlertLog selfResolved = alertRepository.findById(selfResolveId).orElseThrow();
+        assertTrue(selfResolved.isResolved());
+        assertEquals(MaintenanceServiceStatus.RESOLVED, selfResolved.getServiceStatus());
+        assertEquals(AlertResolvedBy.USER, selfResolved.getResolvedBy());
+    }
+
+    @Test
+    @Transactional
+    void disabledUsersCanAuthenticateButOnlyReachRestrictedPageUntilReenabled() throws Exception {
+        String username = "disabled_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        AppUser user = accountService.registerUser(username, "password-123");
+        SolarSite site = createTestSite(user, "Disabled account site", 12.0);
+        Long userId = user.getId();
+        Long siteId = site.getId();
+
+        mockMvc.perform(get("/admin/users").with(user(adminUsername).roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(username)))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Protected")));
+        mockMvc.perform(get("/admin/users").with(user("regular").roles("USER")))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/admin/users/" + userId + "/toggle-status")
+                        .with(user(adminUsername).roles("ADMIN"))
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/users"));
+        assertFalse(userRepository.findById(userId).orElseThrow().isEnabled());
+
+        var loginResult = mockMvc.perform(formLogin("/login").user(username).password("password-123"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/restricted"))
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) loginResult.getRequest().getSession(false);
+
+        mockMvc.perform(get("/restricted").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("temporarily suspended")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(username)))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(">Logout</button>")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Dashboard</a>"))));
+        mockMvc.perform(get("/dashboard").session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/restricted"));
+        mockMvc.perform(get("/analysis").session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/restricted"));
+        mockMvc.perform(get("/sites/" + siteId + "/edit").session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/restricted"));
+        mockMvc.perform(get("/analysis/export.csv")
+                        .param("siteId", siteId.toString())
+                        .session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/restricted"));
+
+        mockMvc.perform(post("/admin/users/" + userId + "/toggle-status")
+                        .with(user(adminUsername).roles("ADMIN"))
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().is3xxRedirection());
+        assertTrue(userRepository.findById(userId).orElseThrow().isEnabled());
+        mockMvc.perform(get("/dashboard").session(session)).andExpect(status().isOk());
+    }
+
+    @Test
+    @Transactional
+    void adminCanDeleteUserPortfolioAndCannotModifyAdminAccount() throws Exception {
+        String username = "delete_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        AppUser user = accountService.registerUser(username, "password-123");
+        SolarSite site = createTestSite(user, "Cascade cleanup site", 11.0);
+        LocalDate date = LocalDate.of(2026, 12, 10);
+        DailyReading reading = new DailyReading();
+        reading.setSolarSite(site);
+        reading.setReadingDate(date);
+        reading.setEnergyKwh(20.0);
+        reading.setIrradiance(4.0);
+        reading.setPerformanceRatio(45.0);
+        readingRepository.save(reading);
+        AlertLog alert = new AlertLog(site, date, "Cascade cleanup alert");
+        alertRepository.save(alert);
+        Long userId = user.getId();
+        Long siteId = site.getId();
+        Long adminId = userRepository.findByUsernameIgnoreCase(adminUsername).orElseThrow().getId();
+
+        mockMvc.perform(post("/admin/users/" + adminId + "/toggle-status")
+                        .with(user(adminUsername).roles("ADMIN"))
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/users/" + adminId + "/delete")
+                        .with(user(adminUsername).roles("ADMIN"))
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/users/" + userId + "/delete")
+                        .with(user(adminUsername).roles("ADMIN"))
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/users"));
+
+        assertTrue(userRepository.findById(userId).isEmpty());
+        assertTrue(siteRepository.findById(siteId).isEmpty());
+        assertTrue(readingRepository.findBySolarSite_IdOrderByReadingDateAscReadingTimeAscIdAsc(siteId).isEmpty());
+        assertTrue(alertRepository.findBySolarSite_IdOrderByReadingDateDesc(siteId).isEmpty());
     }
 
     private SolarSite createTestSite(AppUser owner, String name, double capacityKw) {

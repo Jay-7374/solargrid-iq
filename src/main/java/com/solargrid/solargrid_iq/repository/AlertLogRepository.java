@@ -1,6 +1,7 @@
 package com.solargrid.solargrid_iq.repository;
 
 import com.solargrid.solargrid_iq.model.AlertLog;
+import com.solargrid.solargrid_iq.model.MaintenanceServiceStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -9,6 +10,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Collection;
 
 public interface AlertLogRepository extends JpaRepository<AlertLog, Long> {
     List<AlertLog> findByResolvedFalseOrderByReadingDateDesc();
@@ -66,4 +68,11 @@ public interface AlertLogRepository extends JpaRepository<AlertLog, Long> {
     Optional<AlertLog> findByIdAndSolarSite_Owner_Id(Long alertId, Long ownerId);
 
     long countBySolarSite_IdAndResolvedFalse(Long siteId);
+
+    long countBySolarSite_Owner_IdAndResolvedFalse(Long ownerId);
+
+    List<AlertLog> findByResolvedFalseAndServiceStatusInOrderByRequestedAtAscIdAsc(
+            Collection<MaintenanceServiceStatus> serviceStatuses);
+
+    long deleteAllBySolarSite_Owner_Id(Long ownerId);
 }

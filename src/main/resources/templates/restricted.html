@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account Access Restricted — SolarGrid IQ</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" th:href="@{/restricted}">
+            <span class="brand-mark" aria-hidden="true"><span>☀</span><i></i></span>
+            <span>SolarGrid <strong>IQ</strong></span>
+        </a>
+        <span class="user-badge" th:text="${username}">username</span>
+        <form th:action="@{/logout}" method="post" class="logout-form">
+            <button class="logout-button" type="submit">Logout</button>
+        </form>
+    </div>
+</header>
+<main class="restricted-page">
+    <section class="card restricted-card">
+        <span class="restricted-icon" aria-hidden="true">!</span>
+        <p class="eyebrow">ACCOUNT ACCESS</p>
+        <h1>Subscriber access is temporarily suspended</h1>
+        <p>Your account has been disabled by an administrator. Dashboards, reports, site management, and maintenance
+            requests are locked until your access is re-enabled.</p>
+        <p>If you believe this is a mistake, contact your SolarGrid IQ administrator.</p>
+    </section>
+</main>
+</body>
+</html>

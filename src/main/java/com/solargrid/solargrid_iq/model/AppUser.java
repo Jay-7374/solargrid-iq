@@ -30,7 +30,7 @@ public class AppUser {
     @Column(nullable = false, length = 16)
     private UserRole role;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "boolean default true")
     private boolean enabled = true;
 
     @Column(name = "created_at", nullable = false, updatable = false)

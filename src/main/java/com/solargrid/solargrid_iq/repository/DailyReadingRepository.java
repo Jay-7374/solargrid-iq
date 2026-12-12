@@ -28,6 +28,8 @@ public interface DailyReadingRepository extends JpaRepository<DailyReading, Long
 
     List<DailyReading> findAllBySolarSite_Owner_IdOrderByReadingDateDescReadingTimeDescIdDesc(Long ownerId);
 
+    long deleteAllBySolarSite_Owner_Id(Long ownerId);
+
     @Query("""
             select r from DailyReading r
             where r.solarSite.owner.id = :ownerId
